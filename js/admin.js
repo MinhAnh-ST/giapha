@@ -1,0 +1,453 @@
+// Quản trị: sửa người, duyệt phiếu, link mời, phân quyền, cài đặt, nhập/xuất dữ liệu, nhật ký
+import { state, can, savePerson, saveSettings, saveGrave, submissions, invites, members, log, listLog, exportAll, importAll, bulkPeople, newId, compressImage } from './store.js';
+import { CLOUDINARY, DEFAULT_SETTINGS } from './config.js';
+import * as F from './family.js';
+import { esc, $, $$, icon, toast, modal, closeModal, confirmBox, formData, download, copyText, ago, loadScript } from './util.js';
+import { pageHead, personDatalist, pickLabel, pickId } from './app.js';
+import { canChiYear } from './lunar.js';
+
+// ---------------- Ảnh ----------------
+export const canUpload = () => !!(CLOUDINARY.cloudName && CLOUDINARY.uploadPreset) || state.mode === 'demo';
+export async function uploadPhoto(file) {
+  const blob = await compressImage(file);
+  if (state.mode === 'demo' && !CLOUDINARY.cloudName) {
+    // Demo: lưu ảnh thu nhỏ ngay trong trình duyệt
+    const small = await compressImage(new File([blob], 'a.jpg'), 480, 0.7);
+    return await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(small); });
+  }
+  const fd = new FormData();
+  fd.append('file', blob, 'photo.jpg'); fd.append('upload_preset', CLOUDINARY.uploadPreset);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`, { method: 'POST', body: fd });
+  if (!res.ok) throw new Error('Tải ảnh lên không được (' + res.status + ')');
+  return (await res.json()).secure_url;
+}
+export function photoField(name, value, label = 'Ảnh') {
+  return `<div class="f"><label for="f-${name}">${label}</label><div class="row" style="flex-wrap:nowrap"><input id="f-${name}" name="${name}" value="${esc(value || '')}" placeholder="Dán đường link ảnh…" style="flex:1">
+    ${canUpload() ? `<label class="btn sm" style="flex:none">${icon('camera', 16)}Chọn ảnh<input type="file" accept="image/*" data-up="${name}" hidden></label>` : ''}</div></div>`;
+}
+export function bindUploads(root) {
+  $$('input[data-up]', root).forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files[0]; if (!f) return;
+    const target = root.querySelector(`input[name="${inp.dataset.up}"]`);
+    toast('Đang tải ảnh…');
+    try { target.value = await uploadPhoto(f); toast('Đã tải ảnh'); } catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+// ---------------- Sửa / thêm người ----------------
+const spouseRow = (s, i) => `<div class="card pad" style="padding:12px;background:#FFFDF7" data-sp="${i}">
+  <div class="grid3">
+    <label class="f">Vai<select name="spouses.${i}.role">${F.SPOUSE_ROLES.map((r) => `<option ${s.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+    <label class="f">Họ tên<input name="spouses.${i}.name" value="${esc(s.name || '')}" required></label>
+    <label class="f">Quê / họ gốc<input name="spouses.${i}.origin" value="${esc(s.origin || '')}"></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label class="chk"><input type="checkbox" name="spouses.${i}.alive" ${s.alive !== false ? 'checked' : ''}>Còn sống</label>
+    <span class="small muted">Kỵ nhật âm lịch:</span>
+    <input class="inp" style="width:70px" data-num name="spouses.${i}.death.ld" value="${s.death?.ld || ''}" placeholder="ngày" aria-label="Ngày giỗ">
+    <input class="inp" style="width:70px" data-num name="spouses.${i}.death.lm" value="${s.death?.lm || ''}" placeholder="tháng" aria-label="Tháng giỗ">
+    <button type="button" class="btn sm danger" data-rmsp="${i}" style="margin-left:auto">${icon('trash', 16)}Bỏ</button>
+  </div></div>`;
+
+const toArr = (o) => (o ? Object.keys(o).sort((a, b) => a - b).map((k) => o[k]) : []);
+
+export function editPerson(p, opts = {}) {
+  if (!can.edit()) return toast('Bạn chưa có quyền sửa', 'err');
+  const isNew = !p;
+  const base = p ? JSON.parse(JSON.stringify(p)) : { gender: 'nam', alive: true, parentId: opts.parentId || null, spouses: [] };
+  if (isNew && opts.parentId) base.order = Math.max(1, ...F.kids(opts.parentId).map((k) => k.order || 1)) + 1;
+  if (opts.addSpouse) base.spouses = [...(base.spouses || []), { role: base.gender === 'nu' ? 'Chồng' : (base.spouses?.length ? 'Kế thất' : 'Chánh thất'), alive: true }];
+  const pv = (p && state.priv[p.id]) || {};
+  const par = base.parentId ? F.person(base.parentId) : null;
+  let spouses = base.spouses || [];
+  const body = modal(isNew ? 'Thêm người vào gia phả' : 'Sửa: ' + base.name, `
+  <form id="pform" class="stack" autocomplete="off">
+    <fieldset><legend>Cơ bản</legend><div class="stack">
+      <div class="grid2">
+        <label class="f">Họ và tên (tên húy) *<input name="name" value="${esc(base.name || '')}" required placeholder="VD: Lê Văn Tư"></label>
+        <label class="f">Tên thường gọi<input name="commonName" value="${esc(base.commonName || '')}" placeholder="VD: Ông Hai Tư"></label>
+      </div>
+      <div class="grid3">
+        <label class="f">Giới tính<select name="gender"><option value="nam" ${base.gender === 'nam' ? 'selected' : ''}>Nam</option><option value="nu" ${base.gender === 'nu' ? 'selected' : ''}>Nữ</option></select></label>
+        <label class="f">Con thứ<select name="order" data-num>${Array.from({ length: 14 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${+base.order === n ? 'selected' : ''}>${F.thuName(n)}${n === 2 ? ' (đầu lòng)' : ''}</option>`).join('')}</select></label>
+        <label class="f">Phái <small>(chỉ ghi ở người đứng đầu phái)</small><input name="branch" value="${esc(base.branch || '')}" placeholder="${esc(F.branchOf(base.parentId) || 'VD: Phái Nhì')}"></label>
+      </div>
+      <div class="grid2">
+        <label class="f">Cha / mẹ trong gia phả<input name="parentPick" list="dl-people" value="${par ? esc(pickLabel(par)) : ''}" placeholder="Để trống nếu là Thủy tổ"></label>
+        <label class="f">Mẹ là<select name="otherParentIdx" data-num id="mother-sel"></select></label>
+      </div>
+      <div class="row"><label class="chk"><input type="checkbox" name="adopted" ${base.adopted ? 'checked' : ''}>Con nuôi (dưỡng tử)</label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">Đời gốc <input name="rootGen" data-num value="${base.rootGen || ''}" style="width:70px" placeholder="1"></label><span class="tiny muted">(chỉ cho người không có cha mẹ trong phả)</span></div>
+    </div></fieldset>
+    <fieldset><legend>Danh xưng</legend><div class="grid3">
+      <label class="f">Tên tự<input name="tenTu" value="${esc(base.tenTu || '')}"></label>
+      <label class="f">Thụy hiệu<input name="thuyHieu" value="${esc(base.thuyHieu || '')}"></label>
+      <label class="f">Chức danh / vai trò<input name="title" value="${esc(base.title || '')}" placeholder="VD: Trưởng chi"></label>
+    </div></fieldset>
+    <fieldset><legend>Sinh — mất</legend><div class="stack">
+      <div class="grid3">
+        <label class="f">Năm sinh (dương lịch)<input name="birthYear" data-num value="${base.birthYear || ''}" inputmode="numeric" id="by"></label>
+        <label class="f">Năm sinh âm lịch<input name="birthLunar" value="${esc(base.birthLunar || '')}" placeholder="Tự điền theo năm dương" id="bl"></label>
+        <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="alive" id="alive" ${base.alive ? 'checked' : ''}>Còn sống</label>
+      </div>
+      <div class="grid3" id="death-box">
+        <label class="f">Kỵ nhật — ngày âm<input name="death.ld" data-num value="${base.death?.ld || ''}" inputmode="numeric"></label>
+        <label class="f">Kỵ nhật — tháng âm<select name="death.lm" data-num><option value=""></option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${+base.death?.lm === i + 1 ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select></label>
+        <label class="f">Năm mất (dương, nếu biết)<input name="death.ly" data-num value="${base.death?.ly || ''}" inputmode="numeric"></label>
+      </div>
+      <label class="f">Ghi chú về việc mất / an táng<input name="deathNote" value="${esc(base.deathNote || '')}" placeholder="VD: Mất ngoài biển"></label>
+      <label class="f" id="married-box">Xuất giá (con gái)<input name="marriedTo" value="${esc(base.marriedTo || '')}" placeholder="VD: Xuất giá về họ Phạm, Hoài Thanh"></label>
+    </div></fieldset>
+    <fieldset><legend>Phối ngẫu</legend><div class="stack" id="sp-box"></div>
+      <button type="button" class="btn sm" id="add-sp" style="margin-top:10px">${icon('plus', 16)}Thêm vợ / chồng</button></fieldset>
+    <fieldset><legend>Ảnh &amp; tiểu sử</legend><div class="stack">
+      ${photoField('photo', base.photo, 'Ảnh chân dung')}
+      <label class="f">Tiểu sử, công trạng<textarea name="bio">${esc(base.bio || '')}</textarea></label>
+    </div></fieldset>
+    <fieldset><legend>Riêng tư — chỉ thành viên xem</legend><div class="grid2">
+      <label class="f">Ngày sinh đầy đủ<input name="priv.birthDate" value="${esc(pv.birthDate || '')}" placeholder="dd/mm/yyyy"></label>
+      <label class="f">Điện thoại<input name="priv.phone" value="${esc(pv.phone || '')}" inputmode="tel"></label>
+      <label class="f">Địa chỉ<input name="priv.address" value="${esc(pv.address || '')}"></label>
+      <label class="f">Email<input name="priv.email" value="${esc(pv.email || '')}" inputmode="email"></label>
+    </div></fieldset>
+    ${personDatalist()}
+    <div class="row end"><button type="button" class="btn ghost" data-close>Hủy</button><button class="btn primary lg">${icon('check', 18)}${isNew ? 'Thêm vào gia phả' : 'Lưu thay đổi'}</button></div>
+  </form>`, { wide: true });
+  const form = $('#pform', body);
+  const drawSp = () => { $('#sp-box', form).innerHTML = spouses.map(spouseRow).join('') || '<div class="small muted">Chưa có</div>'; };
+  const syncSp = () => { spouses = toArr(formData(form).spouses); };
+  drawSp();
+  $('#add-sp', form).onclick = () => { syncSp(); spouses.push({ role: form.gender.value === 'nu' ? 'Chồng' : (spouses.length ? 'Kế thất' : 'Chánh thất'), alive: true }); drawSp(); };
+  $('#sp-box', form).addEventListener('click', (e) => { const b = e.target.closest('[data-rmsp]'); if (b) { syncSp(); spouses.splice(+b.dataset.rmsp, 1); drawSp(); } });
+  const mother = () => {
+    const pp = F.person(pickId(form.parentPick.value));
+    $('#mother-sel', form).innerHTML = (pp?.spouses?.length ? pp.spouses : [{ name: '(không ghi)', role: '' }]).map((s, i) => `<option value="${i}" ${(+base.otherParentIdx || 0) === i ? 'selected' : ''}>${esc((s.role ? s.role + ': ' : '') + s.name)}</option>`).join('');
+  };
+  form.parentPick.addEventListener('change', mother); mother();
+  const aliveSync = () => { $('#death-box', form).style.display = form.alive.checked ? 'none' : ''; };
+  form.alive.addEventListener('change', aliveSync); aliveSync();
+  const gSync = () => { $('#married-box', form).style.display = form.gender.value === 'nu' ? '' : 'none'; };
+  form.gender.addEventListener('change', gSync); gSync();
+  $('#by', form).addEventListener('input', (e) => { const y = +e.target.value; if (y > 1000 && y < 3000) $('#bl', form).value = canChiYear(y); });
+  bindUploads(form);
+  if (opts.addSpouse) setTimeout(() => $('#sp-box', form).lastElementChild?.scrollIntoView({ block: 'center' }), 50);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = formData(form);
+    const pid = form.parentPick.value.trim() ? pickId(form.parentPick.value) : null;
+    if (form.parentPick.value.trim() && !pid) return toast('Chọn cha/mẹ trong danh sách gợi ý', 'err');
+    if (pid && p && (pid === p.id || isDescendant(pid, p.id))) return toast('Không thể chọn chính mình hoặc con cháu làm cha mẹ', 'err');
+    const out = { ...(p || {}), ...d, parentId: pid, spouses: toArr(d.spouses).filter((s) => s.name) };
+    delete out.priv; delete out.parentPick;
+    if (out.alive) out.death = null;
+    if (!out.rootGen) delete out.rootGen;
+    if (!out.branch) delete out.branch;
+    out.updatedAt = Date.now();
+    const privData = Object.values(d.priv || {}).some(Boolean) || state.priv[p?.id] ? d.priv : undefined;
+    try {
+      await savePerson(out, privData);
+      await log(isNew ? 'Thêm người' : 'Sửa thông tin', out.name);
+      closeModal(); toast(isNew ? 'Đã thêm ' + out.name : 'Đã lưu');
+    } catch (err) { toast('Không lưu được: ' + err.message, 'err'); }
+  });
+}
+function isDescendant(id, ancestorId) { let p = F.person(id); while (p) { if (p.parentId === ancestorId) return true; p = F.parentOf(p); } return false; }
+
+// ---------------- Trang quản trị ----------------
+const TABS = [['pending', 'Phiếu chờ duyệt', 'form'], ['invites', 'Link mời khai báo', 'link'], ['members', 'Phân quyền', 'users'], ['settings', 'Cài đặt dòng họ', 'settings'], ['data', 'Nhập / xuất dữ liệu', 'download'], ['log', 'Nhật ký', 'history']];
+export function renderAdmin(el, q, tab = 'pending') {
+  if (!can.edit()) {
+    el.innerHTML = pageHead('Quản trị') + `<div class="card pad">Trang này dành cho trưởng tộc và người được giao biên tập. ${state.user ? 'Tài khoản của bạn chưa được cấp quyền — nhờ admin thêm email <b>' + esc(state.user.email) + '</b>.' : 'Vui lòng đăng nhập.'}</div>`;
+    return;
+  }
+  el.innerHTML = pageHead('Quản trị', 'Duyệt phiếu con cháu gửi, tạo link mời, phân quyền và cài đặt.') +
+    `<div class="row" style="margin-bottom:16px">${TABS.filter(([k]) => can.admin() || !['members', 'settings'].includes(k)).map(([k, l, i]) => `<a class="chip ${tab === k ? 'on' : ''}" href="#/quan-tri/${k}" style="height:38px">${icon(i, 16)}${l}</a>`).join('')}</div><div id="tab"></div>`;
+  const box = $('#tab', el);
+  ({ pending: tabPending, invites: tabInvites, members: tabMembers, settings: tabSettings, data: tabData, log: tabLog }[tab] || tabPending)(box);
+}
+
+// --- Phiếu chờ duyệt
+async function tabPending(box) {
+  box.innerHTML = '<div class="empty">Đang tải…</div>';
+  const list = await submissions.list().catch((e) => { box.innerHTML = `<div class="note warn">${esc(e.message)}</div>`; return null; });
+  if (!list) return;
+  const pend = list.filter((s) => s.status === 'pending');
+  const done = list.filter((s) => s.status !== 'pending').slice(0, 20);
+  const kindName = { family: 'Khai báo gia đình', grave: 'Ghim mộ', edit: 'Đề xuất sửa' };
+  const summary = (s) => {
+    const d = s.data || {};
+    if (s.kind === 'family') return `${esc(d.self?.name || '')}${d.spouses?.length ? ', ' + d.spouses.length + ' vợ/chồng' : ''}${d.children?.length ? ', ' + d.children.length + ' con' : ''}`;
+    if (s.kind === 'grave') return esc(d.title || 'Mộ mới');
+    return esc((d.text || '').slice(0, 90));
+  };
+  box.innerHTML = `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Người gửi</th><th>Loại</th><th>Nội dung</th><th>Gắn vào</th><th>Gửi lúc</th><th></th></tr></thead><tbody>
+    ${pend.map((s) => `<tr><td><b>${esc(s.submitter || '')}</b>${s.contact ? `<div class="tiny muted">${esc(s.contact)}</div>` : ''}</td><td><span class="tag">${kindName[s.kind] || s.kind}</span></td><td>${summary(s)}</td>
+      <td class="small">${s.data?.parentId && F.person(s.data.parentId) ? esc(F.person(s.data.parentId).name) + ' (Đời ' + F.genOf(s.data.parentId) + ')' : s.data?.personId && F.person(s.data.personId) ? esc(F.person(s.data.personId).name) : '—'}</td>
+      <td class="small">${ago(s.createdAt)}</td><td><button class="btn sm primary" data-open="${s.id}">Xem &amp; duyệt</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Không có phiếu nào đang chờ</td></tr>'}
+  </tbody></table></div></div>
+  ${done.length ? `<h3 style="margin:22px 0 10px">Đã xử lý gần đây</h3><div class="card"><div class="tbl-wrap"><table class="tbl"><tbody>${done.map((s) => `<tr><td>${esc(s.submitter || '')}</td><td>${kindName[s.kind] || ''}</td><td>${summary(s)}</td><td>${s.status === 'approved' ? '<span class="tag ok">Đã duyệt</span>' : '<span class="tag red">Từ chối</span>'}</td><td class="small muted">${ago(s.doneAt || s.createdAt)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
+  box.onclick = (e) => { const b = e.target.closest('[data-open]'); if (b) reviewSubmission(list.find((s) => s.id === b.dataset.open), () => tabPending(box)); };
+}
+
+function reviewSubmission(s, after) {
+  const d = { ...(s.data || {}) };
+  if (!d.parentId && s.anchorId) d.parentId = s.anchorId;
+  let html = '';
+  if (s.kind === 'family') {
+    const par = F.person(d.parentId);
+    const dup = par ? F.kids(par.id).find((k) => F.fold(k.name) === F.fold(d.self?.name)) : [...state.people.values()].find((k) => F.fold(k.name) === F.fold(d.self?.name));
+    html = `<div class="stack">
+      <div class="kv"><div>Người khai</div><div><b>${esc(d.self?.name)}</b> ${d.self?.gender === 'nu' ? '(nữ)' : ''}${d.self?.commonName ? ' — ' + esc(d.self.commonName) : ''}</div>
+      <div>Con của</div><div>${par ? esc(F.displayName(par)) + ' — Đời ' + F.genOf(par.id) : '<span class="tag red">Chưa chọn được cha/mẹ</span> ' + esc(d.parentText || '')}</div>
+      <div>Con thứ</div><div>${esc(F.thuName(d.self?.order))}</div><div>Năm sinh</div><div>${esc(d.self?.birthYear || '')}</div>
+      <div>Tình trạng</div><div>${d.self?.alive === false ? 'Đã mất — kỵ nhật ' + esc(F.lunarText(d.self?.death)) : 'Còn sống'}</div>
+      <div>Vợ / chồng</div><div>${(d.spouses || []).map((x) => esc(`${x.role}: ${x.name}${x.origin ? ' (' + x.origin + ')' : ''}`)).join('<br>') || '—'}</div>
+      <div>Các con</div><div>${(d.children || []).map((c) => esc(`${c.name} (${c.gender === 'nu' ? 'nữ' : 'nam'}${c.birthYear ? ', ' + c.birthYear : ''})`)).join('<br>') || '—'}</div>
+      <div>Liên hệ (riêng tư)</div><div>${esc([d.priv?.phone, d.priv?.address].filter(Boolean).join(' · ')) || '—'}</div>
+      <div>Ghi chú</div><div>${esc(d.note || '')}</div></div>
+      ${dup ? `<div class="note warn">Đã có người tên “${esc(dup.name)}” ${par ? 'là con của ' + esc(par.name) : 'trong phả'} — kiểm tra trùng trước khi duyệt.</div>` : ''}
+      ${!par ? `<label class="f">Chọn cha/mẹ trong gia phả để duyệt<input list="dl-people" id="fix-parent">${personDatalist()}</label>` : ''}
+    </div>`;
+  } else if (s.kind === 'grave') {
+    html = `<div class="kv"><div>Tên mộ</div><div>${esc(d.title)}</div><div>Vị trí</div><div>${d.lat?.toFixed?.(5)}, ${d.lng?.toFixed?.(5)} <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${d.lat},${d.lng}">xem bản đồ</a></div><div>Loại</div><div>${esc(F.GRAVE_TYPES[d.type] || '')}</div><div>Đường đi</div><div>${esc(d.directions || '')}</div></div>
+      ${d.photos?.length ? `<div class="photos" style="margin-top:12px">${d.photos.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt=""></a>`).join('')}</div>` : ''}`;
+  } else {
+    const pp = F.person(d.personId);
+    html = `<div class="kv"><div>Về người</div><div>${pp ? `<a href="#/nguoi/${pp.id}">${esc(pp.name)}</a>` : '—'}</div><div>Nội dung</div><div class="bio">${esc(d.text)}</div></div>`;
+  }
+  const body = modal('Phiếu của ' + (s.submitter || ''), html + `<div class="row end" style="margin-top:18px"><button class="btn danger" data-x="reject">Từ chối</button>
+    <button class="btn primary" data-x="ok">${icon('check', 18)}${s.kind === 'edit' ? 'Đánh dấu đã xử lý' : 'Duyệt &amp; thêm vào gia phả'}</button></div>`, { wide: true });
+  body.onclick = async (e) => {
+    const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
+    try {
+      if (x === 'ok') {
+        if (s.kind === 'family') {
+          const pid = d.parentId && F.person(d.parentId) ? d.parentId : pickId($('#fix-parent', body)?.value);
+          if (!pid) return toast('Chọn cha/mẹ trong gia phả trước', 'err');
+          const self = { ...d.self, id: newId('p'), parentId: pid, spouses: (d.spouses || []).filter((x) => x.name), updatedAt: Date.now() };
+          const list = [self];
+          (d.children || []).filter((c) => c.name).forEach((c, i) => list.push({ id: newId('p') + i, name: c.name, gender: c.gender || 'nam', order: c.order || i + 2, birthYear: c.birthYear || null, alive: c.alive !== false, parentId: self.id, spouses: [] }));
+          await bulkPeople(list, d.priv && Object.values(d.priv).some(Boolean) ? { [self.id]: d.priv } : {});
+          await log('Duyệt phiếu khai báo', self.name);
+        } else if (s.kind === 'grave') {
+          await saveGrave({ ...d, id: undefined }); await log('Duyệt ghim mộ', d.title);
+        } else await log('Xử lý đề xuất', s.submitter);
+        await submissions.put({ ...s, status: 'approved', doneAt: Date.now(), by: state.user?.name || '' });
+        toast('Đã duyệt');
+      } else {
+        if (!(await confirmBox('Từ chối phiếu này?', 'Từ chối', true))) return;
+        await submissions.put({ ...s, status: 'rejected', doneAt: Date.now(), by: state.user?.name || '' });
+        toast('Đã từ chối');
+      }
+      closeModal(); after();
+    } catch (err) { toast(err.message, 'err'); }
+  };
+}
+
+// --- Link mời
+export const inviteUrl = (id) => location.href.split('#')[0] + '#/khai-bao/' + id;
+async function tabInvites(box) {
+  const list = await invites.list().catch(() => []);
+  box.innerHTML = `<div class="grid2" style="align-items:start">
+    <div class="card pad"><h3>Tạo link mời mới</h3>
+      <form id="inv" class="stack">
+        <label class="f">Tên gợi nhớ<input name="label" required placeholder="VD: Con cháu ông Lê Văn Ba"></label>
+        <label class="f">Gắn sẵn vào người (tùy chọn)<input name="anchor" list="dl-people" placeholder="Người khai sẽ là con của người này"><small>Để trống thì người khai tự chọn cha/mẹ trong phả.</small></label>
+        ${personDatalist()}
+        <button class="btn primary">${icon('link', 18)}Tạo link</button>
+      </form>
+      <div class="note small" style="margin-top:14px">Gửi link qua Zalo cho con cháu. Họ điền phiếu không cần tài khoản; phiếu vào mục “Phiếu chờ duyệt”, duyệt xong mới vào gia phả.</div>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Link</th><th>Gắn vào</th><th></th></tr></thead><tbody>
+      ${list.map((i) => `<tr><td><b>${esc(i.label)}</b><div class="tiny muted">${ago(i.createdAt)} · ${i.active ? '<span class="tag ok">Đang mở</span>' : '<span class="tag">Đã khóa</span>'}</div></td>
+        <td class="small">${i.anchorId && F.person(i.anchorId) ? esc(F.person(i.anchorId).name) : '—'}</td>
+        <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-cp="${i.id}">Sao chép</button><button class="btn sm" data-qr="${i.id}" aria-label="Mã QR">${icon('qr', 16)}</button>
+        <button class="btn sm" data-tg="${i.id}">${i.active ? 'Khóa' : 'Mở'}</button><button class="icon-btn" data-del="${i.id}" aria-label="Xóa">${icon('trash', 18)}</button></div></td></tr>`).join('') || '<tr><td colspan="3" class="empty">Chưa có link nào</td></tr>'}
+    </tbody></table></div></div></div>`;
+  $('#inv', box).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const inv = { id: Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6), label: f.label.value.trim(), anchorId: pickId(f.anchor.value) || null, active: true, createdAt: Date.now() };
+    await invites.put(inv); await log('Tạo link mời', inv.label);
+    copyText(inviteUrl(inv.id)); tabInvites(box);
+  };
+  box.querySelector('.tbl').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const it = list.find((i) => i.id === (b.dataset.cp || b.dataset.tg || b.dataset.del || b.dataset.qr));
+    if (b.dataset.cp) copyText(inviteUrl(it.id));
+    if (b.dataset.qr) showQR(inviteUrl(it.id), it.label);
+    if (b.dataset.tg) { await invites.put({ ...it, active: !it.active }); tabInvites(box); }
+    if (b.dataset.del && await confirmBox('Xóa link mời này? Người có link sẽ không gửi phiếu được nữa.', 'Xóa', true)) { await invites.del(it.id); tabInvites(box); }
+  };
+}
+export async function qrSvg(text) {
+  await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
+  const qr = window.qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(text))); qr.make();
+  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+}
+async function showQR(url, label) {
+  const svg = await qrSvg(url);
+  modal('Mã QR — ' + label, `<div style="text-align:center"><div style="width:240px;margin:0 auto;background:#fff;padding:8px;border-radius:8px">${svg}</div><p class="small muted" style="word-break:break-all">${esc(url)}</p></div>`);
+}
+
+// --- Phân quyền
+async function tabMembers(box) {
+  if (!can.admin()) return;
+  const list = await members.list().catch(() => []);
+  const roleName = { admin: 'Quản trị', editor: 'Biên tập', member: 'Thành viên' };
+  box.innerHTML = `<div class="grid2" style="align-items:start">
+    <div class="card pad"><h3>Thêm người được đăng nhập</h3>
+      <form id="mf" class="stack"><label class="f">Email Google<input name="email" type="email" required placeholder="ten@gmail.com"></label>
+        <label class="f">Quyền<select name="role"><option value="member">Thành viên — xem đầy đủ, ghim mộ, gửi đề xuất</option><option value="editor">Biên tập — sửa gia phả, duyệt phiếu</option><option value="admin">Quản trị — thêm toàn quyền, cài đặt</option></select></label>
+        <button class="btn primary">${icon('plus', 18)}Thêm</button></form>
+      <div class="note small" style="margin-top:14px">Người không có trong danh sách vẫn xem được bản công khai (như khi quét QR).</div></div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Email</th><th>Quyền</th><th></th></tr></thead><tbody>
+      ${list.map((m) => `<tr><td>${esc(m.email || m.id)}</td><td>${roleName[m.role] || m.role}</td><td><button class="icon-btn" data-del="${esc(m.id)}" aria-label="Xóa quyền">${icon('trash', 18)}</button></td></tr>`).join('') || '<tr><td colspan="3" class="empty">Chưa có ai</td></tr>'}
+    </tbody></table></div></div></div>`;
+  $('#mf', box).onsubmit = async (e) => { e.preventDefault(); await members.put(e.target.email.value, e.target.role.value); await log('Cấp quyền', e.target.email.value + ' → ' + e.target.role.value); toast('Đã thêm'); tabMembers(box); };
+  box.querySelector('.tbl').onclick = async (e) => { const b = e.target.closest('[data-del]'); if (b && await confirmBox('Bỏ quyền của ' + b.dataset.del + '?', 'Bỏ quyền', true)) { await members.del(b.dataset.del); tabMembers(box); } };
+}
+
+// --- Cài đặt
+function tabSettings(box) {
+  if (!can.admin()) return;
+  const s = { ...DEFAULT_SETTINGS, ...state.settings };
+  let events = [...(s.events || [])];
+  const evRow = (e, i) => `<div class="row" style="flex-wrap:nowrap"><input class="inp" name="events.${i}.name" value="${esc(e.name || '')}" placeholder="Tên lễ" style="flex:2"><input class="inp" data-num name="events.${i}.ld" value="${e.ld || ''}" placeholder="ngày" style="width:72px" aria-label="Ngày âm"><input class="inp" data-num name="events.${i}.lm" value="${e.lm || ''}" placeholder="tháng" style="width:72px" aria-label="Tháng âm"><input class="inp" name="events.${i}.note" value="${esc(e.note || '')}" placeholder="Ghi chú" style="flex:2"><button type="button" class="icon-btn" data-rmev="${i}" aria-label="Bỏ">${icon('trash', 18)}</button></div>`;
+  box.innerHTML = `<form id="sf" class="stack">
+    <div class="card pad stack"><h3>Dòng họ</h3>
+      <div class="grid3"><label class="f">Tên họ<input name="familyName" value="${esc(s.familyName)}"></label><label class="f">Quê (ngắn)<input name="place" value="${esc(s.place)}"></label><label class="f">Thủy tổ<input name="founder" value="${esc(s.founder)}"></label></div>
+      <div class="grid3"><label class="f">Địa danh theo phả cũ<input name="placeOld" value="${esc(s.placeOld)}"></label><label class="f">Địa danh hiện nay<input name="placeNew" value="${esc(s.placeNew)}"></label><label class="f">Câu khẩu hiệu<input name="tagline" value="${esc(s.tagline)}"></label></div>
+      <label class="f">Phả ký (lời tựa, lịch sử dòng họ)<textarea name="intro" rows="8">${esc(s.intro)}</textarea></label>
+      <label class="f">Tộc ước<textarea name="tocUoc" rows="6">${esc(s.tocUoc)}</textarea></label>
+      <div class="grid2"><label class="f">Câu đối trái (in phả đồ)<input name="cauDoiTrai" value="${esc(s.cauDoiTrai)}"></label><label class="f">Câu đối phải<input name="cauDoiPhai" value="${esc(s.cauDoiPhai)}"></label></div>
+    </div>
+    <div class="card pad stack"><h3>Từ đường</h3>
+      <div class="grid2"><label class="f">Tên<input name="temple.name" value="${esc(s.temple?.name || '')}"></label><label class="f">Địa chỉ<input name="temple.address" value="${esc(s.temple?.address || '')}"></label></div>
+      <div class="grid3"><label class="f">Vĩ độ<input name="temple.lat" data-num value="${s.temple?.lat ?? ''}" id="tlat"></label><label class="f">Kinh độ<input name="temple.lng" data-num value="${s.temple?.lng ?? ''}" id="tlng"></label><button type="button" class="btn" id="here" style="align-self:end">${icon('target', 18)}Lấy vị trí đang đứng</button></div>
+    </div>
+    <div class="card pad stack"><h3>Lễ trong năm (âm lịch)</h3><div class="stack" id="ev"></div><button type="button" class="btn sm" id="addev" style="align-self:flex-start">${icon('plus', 16)}Thêm lễ</button></div>
+    <div class="card pad stack"><h3>Quyền riêng tư &amp; phong tục</h3>
+      <label class="chk"><input type="checkbox" name="gravesPublic" ${s.gravesPublic ? 'checked' : ''}>Cho người lạ (quét QR, không đăng nhập) xem bản đồ mộ phần</label>
+      <label class="chk"><input type="checkbox" name="showDaughtersChildren" ${s.showDaughtersChildren ? 'checked' : ''}>Chép tiếp con cháu của con gái (bên ngoại) vào phả đồ</label>
+    </div>
+    <div class="row end"><button class="btn primary lg">${icon('check', 18)}Lưu cài đặt</button></div>
+  </form>`;
+  const f = $('#sf', box);
+  const drawEv = () => { $('#ev', f).innerHTML = events.map(evRow).join(''); };
+  const syncEv = () => { events = toArr(formData(f).events); };
+  drawEv();
+  $('#addev', f).onclick = () => { syncEv(); events.push({}); drawEv(); };
+  $('#ev', f).onclick = (e) => { const b = e.target.closest('[data-rmev]'); if (b) { syncEv(); events.splice(+b.dataset.rmev, 1); drawEv(); } };
+  $('#here', f).onclick = () => navigator.geolocation?.getCurrentPosition((p) => { $('#tlat', f).value = p.coords.latitude.toFixed(6); $('#tlng', f).value = p.coords.longitude.toFixed(6); }, () => toast('Không lấy được vị trí', 'err'), { enableHighAccuracy: true });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = formData(f);
+    d.events = toArr(d.events).filter((x) => x.name);
+    await saveSettings({ ...state.settings, ...d }); await log('Sửa cài đặt');
+    toast('Đã lưu cài đặt'); location.reload();
+  };
+}
+
+// --- Nhập / xuất
+const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi'];
+const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function toCSV() {
+  const rows = [COLS];
+  for (const p of state.people.values()) {
+    const pv = state.priv[p.id] || {};
+    rows.push([p.id, p.name, p.gender, p.parentId || '', (p.otherParentIdx || 0) + 1, p.order || '', p.branch || '', p.commonName || '', p.tenTu || '', p.thuyHieu || '', p.title || '', p.alive ? 1 : 0, p.birthYear || '', p.death?.ld || '', p.death?.lm || '', p.death?.ly || '', p.marriedTo || '', p.adopted ? 1 : 0,
+      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.alive === false ? ' [mất' + (s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '']);
+  }
+  return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+}
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0];
+  const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+function rowsToPeople(rows) {
+  const head = rows[0].map((h) => F.fold(h).trim().replace(/\s+/g, '_'));
+  const ix = (k) => head.indexOf(k);
+  if (ix('ho_ten') < 0) return { errors: ['Không thấy cột “ho_ten”. Hãy dùng file mẫu.'] };
+  const errors = [], people = [], priv = {};
+  const ids = new Set();
+  rows.slice(1).forEach((r, n) => {
+    const g = (k) => (ix(k) >= 0 ? (r[ix(k)] || '').trim() : '');
+    const line = n + 2;
+    const id = (g('id') || newId('p') + n).replace(/[^\w-]/g, '_');
+    if (!g('ho_ten')) { errors.push(`Dòng ${line}: thiếu họ tên`); return; }
+    const gt = F.fold(g('gioi_tinh'));
+    if (gt && !['nam', 'nu'].includes(gt)) errors.push(`Dòng ${line}: giới tính phải là “nam” hoặc “nữ”`);
+    if (ids.has(id)) errors.push(`Dòng ${line}: trùng id ${id}`);
+    ids.add(id);
+    const num = (k) => (g(k) === '' ? null : Number(g(k)));
+    const spouses = g('vo_chong') ? g('vo_chong').split(';').map((x) => x.trim()).filter(Boolean).map((x) => {
+      const m = x.match(/^(?:([^:]+):)?\s*([^()[\]]+?)\s*(?:\(([^)]*)\))?\s*(?:\[mất\s*(\d+)?\/?(\d+)?\])?$/);
+      return m ? { role: (m[1] || 'Chánh thất').trim(), name: m[2].trim(), origin: m[3] || '', alive: !/\[mất/.test(x), death: m[4] ? { ld: +m[4], lm: +m[5] } : null } : { role: 'Chánh thất', name: x, alive: true };
+    }) : [];
+    const alive = g('con_song') === '' ? !(num('ky_nhat_ngay') || num('nam_mat')) : ['1', 'x', 'co', 'có', 'true'].includes(F.fold(g('con_song')));
+    const p = { id, name: g('ho_ten'), gender: gt || 'nam', parentId: g('cha_me_id') ? g('cha_me_id').replace(/[^\w-]/g, '_') : null, otherParentIdx: Math.max(0, (num('me_la_vo_so') || 1) - 1), order: num('thu'), branch: g('phai') || undefined,
+      commonName: g('ten_thuong_goi'), tenTu: g('ten_tu'), thuyHieu: g('thuy_hieu'), title: g('chuc_danh'), alive, birthYear: num('nam_sinh'),
+      death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su') };
+    Object.keys(p).forEach((k) => (p[k] === '' || p[k] === undefined) && delete p[k]);
+    if (p.death && p.death.lm && (p.death.lm < 1 || p.death.lm > 12)) errors.push(`Dòng ${line}: tháng giỗ phải từ 1 đến 12`);
+    if (g('dien_thoai') || g('dia_chi')) priv[id] = { phone: g('dien_thoai'), address: g('dia_chi') };
+    people.push({ p, line });
+  });
+  people.forEach(({ p, line }) => { if (p.parentId && !ids.has(p.parentId) && !state.people.has(p.parentId)) errors.push(`Dòng ${line}: không tìm thấy cha/mẹ có id “${p.parentId}”`); });
+  return { errors, people: people.map((x) => x.p), priv };
+}
+
+function tabData(box) {
+  box.innerHTML = `<div class="grid2" style="align-items:start">
+    <div class="card pad stack"><h3>Xuất dữ liệu</h3>
+      <button class="btn" id="x-csv">${icon('download', 18)}Tải danh sách (Excel .csv)</button>
+      <button class="btn" id="x-json">${icon('download', 18)}Tải bản sao lưu đầy đủ (.json)</button>
+      <div class="note small">Nên tải bản sao lưu mỗi khi sửa nhiều — cất vào Google Drive của gia đình.</div></div>
+    <div class="card pad stack"><h3>Nhập từ Excel</h3>
+      <div class="small">Điền theo file mẫu (mỗi người một dòng, cột <b>cha_me_id</b> ghi id của cha/mẹ). Trong Excel chọn <i>Lưu thành → CSV UTF-8</i>.</div>
+      <div class="row"><button class="btn sm" id="tpl">${icon('download', 16)}Tải file mẫu</button>
+        <label class="btn sm primary">${icon('upload', 16)}Chọn file CSV<input type="file" accept=".csv,text/csv" id="in-csv" hidden></label>
+        ${can.admin() ? `<label class="btn sm">${icon('upload', 16)}Khôi phục .json<input type="file" accept=".json" id="in-json" hidden></label>` : ''}</div>
+      <div id="imp-res"></div></div></div>`;
+  $('#x-csv', box).onclick = () => download(`gia-pha-${Date.now()}.csv`, toCSV(), 'text/csv;charset=utf-8');
+  $('#x-json', box).onclick = async () => download(`sao-luu-gia-pha-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportAll(), null, 1));
+  $('#tpl', box).onclick = () => download('mau-nhap-gia-pha.csv', '﻿' + [COLS, ['t1', 'Lê Văn A', 'nam', '', 1, 2, 'Phái Nhất', 'Ông Hai A', '', '', 'Trưởng chi', 0, 1890, 15, 8, 1960, '', 0, 'Chánh thất: Nguyễn Thị B (Tam Quan) [mất 3/10]', '', '', ''], ['t2', 'Lê Văn C', 'nam', 't1', 1, 2, '', '', '', '', '', 1, 1950, '', '', '', '', 0, 'Chánh thất: Trần Thị D', '', '0905000000', 'Hoài Nhơn']].map((r) => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  $('#in-csv', box).onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const res = rowsToPeople(parseCSV(await f.text()));
+    const out = $('#imp-res', box);
+    if (res.errors.length) { out.innerHTML = `<div class="note warn"><b>${res.errors.length} lỗi — chưa nhập dòng nào.</b> Sửa rồi chọn lại file.<ul style="margin:6px 0 0;padding-left:18px">${res.errors.slice(0, 30).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`; return; }
+    const upd = res.people.filter((p) => state.people.has(p.id)).length;
+    out.innerHTML = `<div class="note">Hợp lệ: <b>${res.people.length}</b> dòng (${res.people.length - upd} người mới, ${upd} người cập nhật).<div class="row" style="margin-top:8px"><button class="btn sm primary" id="do-imp">Nhập vào gia phả</button></div></div>`;
+    $('#do-imp', out).onclick = async () => { await bulkPeople(res.people, res.priv); await log('Nhập từ Excel', res.people.length + ' người'); toast('Đã nhập ' + res.people.length + ' người'); out.innerHTML = ''; };
+  };
+  $('#in-json', box) && ($('#in-json', box).onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!(await confirmBox(`Khôi phục ${data.people?.length || 0} người, ${data.graves?.length || 0} mộ từ bản sao lưu? Người trùng id sẽ bị ghi đè.`, 'Khôi phục'))) return;
+      await importAll(data); await log('Khôi phục sao lưu'); toast('Đã khôi phục');
+    } catch (err) { toast('File không hợp lệ: ' + err.message, 'err'); }
+  });
+}
+
+async function tabLog(box) {
+  const list = await listLog().catch(() => []);
+  box.innerHTML = `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Lúc</th><th>Ai</th><th>Làm gì</th><th>Đối tượng</th></tr></thead><tbody>
+    ${list.slice(0, 200).map((l) => `<tr><td class="small">${ago(l.createdAt)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td><td>${esc(l.target)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có thay đổi nào</td></tr>'}
+  </tbody></table></div></div>`;
+}

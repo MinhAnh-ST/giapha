@@ -1,0 +1,142 @@
+// Tính toán phả hệ: đời, phái, con cái, xưng hô
+import { state } from './store.js';
+import { canChiYear, lunarMonthName } from './lunar.js';
+
+export const THU = { 1: 'Cả', 2: 'Hai', 3: 'Ba', 4: 'Tư', 5: 'Năm', 6: 'Sáu', 7: 'Bảy', 8: 'Tám', 9: 'Chín', 10: 'Mười', 11: 'Mười Một', 12: 'Mười Hai', 13: 'Mười Ba', 14: 'Mười Bốn' };
+export const thuName = (n) => THU[n] || (n ? String(n) : '');
+export const GRAVE_TYPES = { xay: 'Mộ xây', dat: 'Mộ đất', caitang: 'Đã cải táng', gio: 'Mộ gió (mất ngoài biển)', hop: 'Mộ hợp táng' };
+export const SPOUSE_ROLES = ['Chánh thất', 'Kế thất', 'Thứ thất', 'Chồng'];
+
+let cache = null;
+export function invalidate() { cache = null; }
+
+/** Dựng chỉ mục: children, gen, branch */
+export function idx() {
+  if (cache && cache.size === state.people.size && cache.ver === state.people) return cache;
+  const children = new Map();
+  for (const p of state.people.values()) {
+    const k = p.parentId && state.people.has(p.parentId) ? p.parentId : null;
+    if (!children.has(k)) children.set(k, []);
+    children.get(k).push(p);
+  }
+  for (const arr of children.values()) arr.sort((a, b) => (a.order || 99) - (b.order || 99) || (a.birthYear || 0) - (b.birthYear || 0));
+  const gen = new Map(), branch = new Map();
+  const walk = (p, g, br) => {
+    gen.set(p.id, g);
+    const b = p.branch || br || '';
+    branch.set(p.id, b);
+    for (const c of children.get(p.id) || []) walk(c, g + 1, b);
+  };
+  for (const r of children.get(null) || []) walk(r, r.rootGen || 1, r.branch);
+  cache = { children, gen, branch, size: state.people.size, ver: state.people, roots: children.get(null) || [] };
+  return cache;
+}
+export const kids = (id) => idx().children.get(id) || [];
+export const genOf = (id) => idx().gen.get(id) || 1;
+export const branchOf = (id) => idx().branch.get(id) || '';
+export const person = (id) => state.people.get(id);
+export const parentOf = (p) => (p?.parentId ? state.people.get(p.parentId) : null);
+export const maxGen = () => Math.max(1, ...idx().gen.values());
+
+/** Có hiện con của người này trong phả không (con gái xuất giá: tùy cài đặt) */
+export const showsDescendants = (p) => p.gender === 'nam' || state.settings.showDaughtersChildren;
+
+export const honor = (p) => (!p.alive ? (p.gender === 'nam' ? 'Ngài ' : 'Bà ') : '');
+export const displayName = (p) => (p ? honor(p) + p.name : '');
+
+export function lunarText(dm) {
+  if (!dm || !dm.ld || !dm.lm) return '';
+  return `${dm.ld} tháng ${lunarMonthName(dm.lm)}`;
+}
+export function birthText(p) {
+  if (p.birthLunar && p.birthYear) return `Năm ${p.birthLunar} (${p.birthYear})`;
+  if (p.birthYear) return `Năm ${canChiYear(+p.birthYear)} (${p.birthYear})`;
+  return p.birthLunar ? 'Năm ' + p.birthLunar : '';
+}
+export function deathText(p) {
+  if (p.alive) return '';
+  const d = p.death || {};
+  let s = d.ld && d.lm ? `${d.ld} tháng ${lunarMonthName(d.lm)}` : '';
+  if (d.ly) s += ` năm ${canChiYear(+d.ly)} (${d.ly})`;
+  return s || 'Đã mất';
+}
+
+/** Các ngày giỗ: người trong họ + phối ngẫu đã mất */
+export function allMemorials() {
+  const out = [];
+  for (const p of state.people.values()) {
+    if (!p.alive && p.death?.ld && p.death?.lm) out.push({ ld: +p.death.ld, lm: +p.death.lm, title: displayName(p), sub: `Đời ${genOf(p.id)}${branchOf(p.id) ? ' · ' + branchOf(p.id) : ''}`, personId: p.id });
+    (p.spouses || []).forEach((s) => {
+      if (!s.alive && s.death?.ld && s.death?.lm) out.push({ ld: +s.death.ld, lm: +s.death.lm, title: (s.role === 'Chồng' ? 'Ông ' : 'Bà ') + s.name, sub: `${s.role || 'Phối ngẫu'} của ${p.name}`, personId: p.id });
+    });
+  }
+  return out;
+}
+
+/** Tìm kiếm không dấu */
+export const fold = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+export function search(q, limit = 30) {
+  const f = fold(q).trim();
+  if (!f) return [];
+  const out = [];
+  for (const p of state.people.values()) {
+    const hay = fold([p.name, p.commonName, p.thuyHieu, ...(p.spouses || []).map((s) => s.name)].join(' '));
+    if (hay.includes(f)) out.push(p);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Đường lên tổ (chính người đó trước) */
+function lineage(id) { const a = []; let p = person(id); while (p) { a.push(p); p = parentOf(p); } return a; }
+
+/** Xưng hô theo vai vế (cách gọi miền Trung). Trả về {aCallsB, bCallsA, path, note} */
+export function relation(aId, bId) {
+  if (aId === bId) return { aCallsB: 'Chính mình', bCallsA: '', path: [] };
+  const A = lineage(aId), B = lineage(bId);
+  const bIds = new Map(B.map((p, i) => [p.id, i]));
+  let ia = A.findIndex((p) => bIds.has(p.id));
+  if (ia < 0) return { aCallsB: 'Không tìm được tổ chung', bCallsA: '', path: [] };
+  const ib = bIds.get(A[ia].id);
+  const lca = A[ia];
+  const a = person(aId), b = person(bId);
+  const d = genOf(aId) - genOf(bId); // d>0: B ở đời trên
+  const path = [...A.slice(0, ia + 1), ...B.slice(0, ib).reverse()];
+  const male = b.gender === 'nam';
+  // Ngành trên/dưới: so thứ của hai nhánh ngay dưới tổ chung
+  const ca = A[ia - 1], cb = B[ib - 1];
+  const senior = ca && cb ? ((cb.order || 99) < (ca.order || 99) || ((cb.order || 99) === (ca.order || 99) && (cb.birthYear || 0) < (ca.birthYear || 0))) : false;
+  const ho = ia > 1 || ib > 1 ? ' (họ)' : '';
+
+  const up = ['', 'Cha', 'Ông nội', 'Ông cố', 'Ông sơ'];
+  const upF = ['', 'Mẹ', 'Bà nội', 'Bà cố', 'Bà sơ'];
+  const down = ['', 'Con', 'Cháu nội', 'Chắt', 'Chít'];
+  let aCallsB, bCallsA;
+  if (ia === 0) { // A là tổ tiên của B
+    aCallsB = down[ib] || `Hậu duệ đời thứ ${ib}`;
+    bCallsA = (a.gender === 'nam' ? up : upF)[ib] || `Tổ bậc trên ${ib} đời`;
+  } else if (ib === 0) { // B là tổ tiên của A
+    aCallsB = (male ? up : upF)[ia] || `Tổ bậc trên ${ia} đời`;
+    bCallsA = down[ia] || `Hậu duệ đời thứ ${ia}`;
+  } else if (d === 0) {
+    aCallsB = (senior ? (male ? 'Anh' : 'Chị') : 'Em') + ho;
+    bCallsA = (senior ? 'Em' : (a.gender === 'nam' ? 'Anh' : 'Chị')) + ho;
+  } else if (d === 1) {
+    aCallsB = (male ? (senior ? 'Bác' : 'Chú') : 'Cô') + ho;
+    bCallsA = 'Cháu' + ho;
+  } else if (d === -1) {
+    aCallsB = 'Cháu' + ho;
+    bCallsA = (a.gender === 'nam' ? (senior ? 'Chú' : 'Bác') : 'Cô') + ho;
+    if (a.gender === 'nam') bCallsA = (senior ? 'Chú' : 'Bác') + ho;
+  } else if (d === 2) {
+    aCallsB = male ? `Ông ${thuName(b.order) || ''}`.trim() + (senior ? ' (ông bác)' : ' (ông chú)') : `Bà ${thuName(b.order) || ''}`.trim() + ' (bà cô)';
+    bCallsA = 'Cháu';
+  } else if (d === -2) {
+    aCallsB = 'Cháu'; bCallsA = a.gender === 'nam' ? `Ông ${thuName(a.order) || ''}`.trim() : `Bà ${thuName(a.order) || ''}`.trim();
+  } else if (d > 2) {
+    aCallsB = (male ? 'Ông' : 'Bà') + ` (bậc trên ${d} đời)`; bCallsA = 'Cháu';
+  } else {
+    aCallsB = 'Cháu'; bCallsA = (a.gender === 'nam' ? 'Ông' : 'Bà') + ` (bậc trên ${-d} đời)`;
+  }
+  return { aCallsB, bCallsA, path, lca, senior };
+}
