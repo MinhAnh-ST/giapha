@@ -12,7 +12,7 @@ export function computeLayout(opts) {
   const d = { ...DIM, ...(opts.dim || {}) };
   const H = !!opts.horizontal;
   const collapsed = opts.collapsed || new Set();
-  const genTo = opts.genTo || 999, genFrom = opts.genFrom || 1;
+  const genTo = opts.genTo || 999, genFrom = opts.genFrom ?? -999;
   const nSp = (p) => (opts.spouses ? p.spouses?.length || 0 : 0);
   // bề rộng theo trục "anh em" và độ dày theo trục "đời"
   const breadth = (p) => (H ? d.h : d.cw + nSp(p) * (d.sw + d.gap));
@@ -29,7 +29,7 @@ export function computeLayout(opts) {
     W.set(p.id, w); return w;
   };
   let roots = opts.roots;
-  if (genFrom > 1) {
+  if (genFrom > F.minGen()) {
     const out = [];
     const down = (p) => { if (F.genOf(p.id) >= genFrom) out.push(p); else if (F.showsDescendants(p)) F.kids(p.id).forEach(down); };
     roots.forEach(down); roots = out;
@@ -59,6 +59,17 @@ export function computeLayout(opts) {
   };
   let b = 0;
   roots.forEach((r) => { measure(r); place(r, b); b += W.get(r.id) + gb * 3; });
+  // Vợ chồng cùng có tên trong phả ở hai nhánh khác nhau (VD con rể ở rễ): nối bằng nét đứt
+  const byName = new Map(units.map((u) => [F.fold(u.p.name), u]));
+  const done = new Set();
+  units.forEach((u) => (u.p.spouses || []).forEach((s) => {
+    const v = byName.get(F.fold(s.name));
+    if (!v || v === u || done.has(v.p.id + u.p.id)) return;
+    if (!(v.p.spouses || []).some((x) => F.fold(x.name) === F.fold(u.p.name))) return;
+    done.add(u.p.id + v.p.id);
+    if (H) { const xm = Math.min(u.x, v.x) - 10; links.push({ d: `M${u.x},${u.pc}H${xm}V${v.pc}H${v.x}`, phuthe: true }); }
+    else { const ym = Math.max(u.y, v.y) + d.h + 14; links.push({ d: `M${u.pc},${u.y + d.h}V${ym}H${v.pc}V${v.y + d.h}`, phuthe: true }); }
+  }));
   const span = Math.max(0, b - gb * 3);
   const maxDep = Math.max(...units.map((u) => (H ? u.x : u.y))) + thick;
   const gens = [...new Set(units.map((u) => F.genOf(u.p.id)))].sort((a, c) => a - c).map((g) => ({ g, y: (g - g0) * step }));
@@ -66,7 +77,7 @@ export function computeLayout(opts) {
 }
 
 export function cardHTML(p, opts = {}) {
-  const meta = opts.meta ?? (p.alive ? (p.birthYear ? 'Sinh ' + p.birthYear : `Đời ${F.genOf(p.id)}`) : (p.death?.ld ? 'Kỵ ' + p.death.ld + '/' + p.death.lm + ' âm' : 'Đã mất'));
+  const meta = opts.meta ?? (p.alive ? (p.birthYear ? 'Sinh ' + p.birthYear : `${F.genLabel(F.genOf(p.id))}`) : (p.death?.ld ? 'Kỵ ' + p.death.ld + '/' + p.death.lm + ' âm' : 'Đã mất'));
   const root = !F.parentOf(p) && F.genOf(p.id) === 1;
   return `<div class="pc ${p.gender === 'nu' ? 'nu' : ''} ${root ? 'root' : ''} ${opts.compact ? 'compact' : ''} ${opts.line ? 'line' : ''}" data-id="${p.id}" style="width:${opts.cw || DIM.cw}px;height:${opts.h || DIM.h}px" title="${esc(F.displayName(p))}">
     ${opts.noAv || opts.compact ? '' : `<div class="av">${p.photo && opts.photos !== false ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc(p.name.split(' ').pop().charAt(0))}</div>`}
@@ -77,7 +88,7 @@ const spouseHTML = (s, sw, h, compact, line) => `<div class="pc sp ${compact ? '
 
 export function stageHTML(L, opts = {}) {
   const { d } = L;
-  return `<svg class="links" width="${L.width}" height="${L.height}">${L.links.map((l) => `<path d="${l.d}" class="${l.ngoai ? 'ngoai' : ''}"/>`).join('')}</svg>` +
+  return `<svg class="links" width="${L.width}" height="${L.height}">${L.links.map((l) => `<path d="${l.d}" class="${l.ngoai ? 'ngoai' : ''}${l.phuthe ? ' phuthe' : ''}"/>`).join('')}</svg>` +
     L.units.map((u) => `<div class="unit" style="left:${u.x}px;top:${u.y}px">${cardHTML(u.p, { cw: d.cw, h: d.h, ...opts })}${opts.spouses ? (u.p.spouses || []).map((s) => spouseHTML(s, d.sw, d.h, opts.compact, opts.line)).join('') : ''}</div>` +
       (opts.toggles && u.hasKids ? `<button class="toggle" data-tg="${u.p.id}" style="${L.H ? `left:${u.x + d.cw + (opts.spouses ? (u.p.spouses?.length || 0) * (d.sw + d.gap) : 0) - 4}px;top:${u.pc - 11}px` : `left:${u.pc - 13}px;top:${u.y + d.h - 2}px`}" aria-label="${u.collapsed ? 'Mở nhánh' : 'Thu gọn nhánh'}">${u.collapsed ? '+' + countDesc(u.p.id) : '−'}</button>` : '')).join('');
 }
@@ -143,8 +154,8 @@ export function renderTree(el, q = {}) {
     $('#zv', el).textContent = Math.round(T.s * 100) + '%';
     rail.style.width = L.H ? '100%' : '';
     rail.innerHTML = L.gens.map((g) => {
-      if (L.H) { const x = T.tx + (g.y + L.d.cw / 2) * T.s - 24; return x > -40 && x < vp.clientWidth ? `<div style="top:8px;left:${x}px">Đời ${g.g}</div>` : ''; }
-      const y = T.ty + (g.y + L.d.h / 2) * T.s - 11; return y > -20 && y < vp.clientHeight ? `<div style="top:${y}px">Đời ${g.g}</div>` : '';
+      if (L.H) { const x = T.tx + (g.y + L.d.cw / 2) * T.s - 24; return x > -40 && x < vp.clientWidth ? `<div style="top:8px;left:${x}px">${F.genLabel(g.g)}</div>` : ''; }
+      const y = T.ty + (g.y + L.d.h / 2) * T.s - 11; return y > -20 && y < vp.clientHeight ? `<div style="top:${y}px">${F.genLabel(g.g)}</div>` : '';
     }).join('');
   };
   const fit = () => {
@@ -228,7 +239,7 @@ export function renderTree(el, q = {}) {
     const dl = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
     $('#drawer', el).innerHTML = `<div class="drawer" role="dialog" aria-label="Thông tin ${esc(p.name)}">
       <div class="dh"><div class="av" style="background:${p.gender === 'nu' ? 'var(--nu)' : 'var(--nam)'};color:#fff;display:grid;place-items:center;font-weight:700;overflow:hidden">${p.photo ? `<img src="${esc(p.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(p.name.split(' ').pop().charAt(0))}</div>
-        <div style="flex:1;min-width:0"><div style="font-family:var(--serif);font-weight:700;font-size:17px">${esc(F.displayName(p))}</div><div class="tiny muted">${p.gender === 'nu' ? 'Nữ' : 'Nam'} · Đời ${F.genOf(p.id)}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}</div></div>
+        <div style="flex:1;min-width:0"><div style="font-family:var(--serif);font-weight:700;font-size:17px">${esc(F.displayName(p))}</div><div class="tiny muted">${p.gender === 'nu' ? 'Nữ' : 'Nam'} · ${F.genLabel(F.genOf(p.id))}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}</div></div>
         <button class="icon-btn" data-d="close" aria-label="Đóng">${icon('x')}</button></div>
       <dl>${dl('Con thứ', esc(F.thuName(p.order)))}${dl('Tên thường gọi', esc(p.commonName))}${dl('Sinh', esc(F.birthText(p)))}${dl('Kỵ nhật', esc(F.deathText(p)))}
         ${dl('Thân phụ', par ? `<a href="#/nguoi/${par.id}">${esc(par.name)}</a>` : '')}${dl('Vợ / chồng', esc((p.spouses || []).map((s) => s.name).join(', ')))}${dl('Số con', ks.length || '')}${dl('Xuất giá', esc(p.marriedTo))}</dl>

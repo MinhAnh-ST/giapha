@@ -25,7 +25,7 @@ export async function renderKhaiBao(el, q, token) {
     <p>${esc(inv.label)}. Điền thông tin của mình (hoặc của người thân), vợ/chồng và các con. Trưởng tộc sẽ xem và duyệt trước khi ghi vào gia phả.</p></div>
   <form id="kb" class="stack" autocomplete="off">
     <fieldset><legend>1 · Người được khai là con của ai?</legend><div class="stack">
-      ${anchor ? `<div class="note">Theo link mời: con của <b>${esc(F.displayName(anchor))}</b> (Đời ${F.genOf(anchor.id)}${F.branchOf(anchor.id) ? ', ' + esc(F.branchOf(anchor.id)) : ''}). Nếu không đúng, chọn lại bên dưới.</div>` : ''}
+      ${anchor ? `<div class="note">Theo link mời: con của <b>${esc(F.displayName(anchor))}</b> (${F.genLabel(F.genOf(anchor.id))}${F.branchOf(anchor.id) ? ', ' + esc(F.branchOf(anchor.id)) : ''}). Nếu không đúng, chọn lại bên dưới.</div>` : ''}
       <label class="f">Cha (hoặc mẹ) trong gia phả<input name="parentPick" list="dl-people" value="${anchor ? esc(pickLabel(anchor)) : ''}" placeholder="Gõ tên cha rồi chọn trong gợi ý"></label>
       <label class="f">Không tìm thấy trong danh sách? Ghi tên cha và ông nội<input name="parentText" placeholder="VD: Cha Lê Văn Ba, ông nội Lê Văn Lộc"></label>
       ${personDatalist()}

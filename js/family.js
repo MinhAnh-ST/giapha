@@ -27,16 +27,20 @@ export function idx() {
     branch.set(p.id, b);
     for (const c of children.get(p.id) || []) walk(c, g + 1, b);
   };
-  for (const r of children.get(null) || []) walk(r, r.rootGen || 1, r.branch);
+  for (const r of children.get(null) || []) walk(r, r.rootGen === null || r.rootGen === undefined || r.rootGen === '' || isNaN(+r.rootGen) ? 1 : +r.rootGen, r.branch);
   cache = { children, gen, branch, size: state.people.size, ver: state.people, roots: children.get(null) || [] };
   return cache;
 }
 export const kids = (id) => idx().children.get(id) || [];
-export const genOf = (id) => idx().gen.get(id) || 1;
+export const genOf = (id) => idx().gen.get(id) ?? 1;
 export const branchOf = (id) => idx().branch.get(id) || '';
 export const person = (id) => state.people.get(id);
 export const parentOf = (p) => (p?.parentId ? state.people.get(p.parentId) : null);
 export const maxGen = () => Math.max(1, ...idx().gen.values());
+export const minGen = () => Math.min(1, ...idx().gen.values());
+/** Nhãn đời. Đời ≤ 0 là tiền nhân phía trên Thủy tổ (VD: họ ngoại có đất hương hỏa) */
+export const genLabel = (g, long = false) => (g >= 1 ? (long ? 'Đời thứ ' : 'Đời ') + g : (long ? 'Tiền nhân — trên Thủy tổ ' : 'Trên ') + (1 - g) + ' đời');
+export const genRange = () => { const a = []; for (let g = minGen(); g <= maxGen(); g++) a.push(g); return a; };
 
 /** Có hiện con của người này trong phả không (con gái xuất giá: tùy cài đặt) */
 export const showsDescendants = (p) => p.gender === 'nam' || state.settings.showDaughtersChildren;
@@ -65,7 +69,7 @@ export function deathText(p) {
 export function allMemorials() {
   const out = [];
   for (const p of state.people.values()) {
-    if (!p.alive && p.death?.ld && p.death?.lm) out.push({ ld: +p.death.ld, lm: +p.death.lm, title: displayName(p), sub: `Đời ${genOf(p.id)}${branchOf(p.id) ? ' · ' + branchOf(p.id) : ''}`, personId: p.id });
+    if (!p.alive && p.death?.ld && p.death?.lm) out.push({ ld: +p.death.ld, lm: +p.death.lm, title: displayName(p), sub: `${genLabel(genOf(p.id))}${branchOf(p.id) ? ' · ' + branchOf(p.id) : ''}`, personId: p.id });
     (p.spouses || []).forEach((s) => {
       if (!s.alive && s.death?.ld && s.death?.lm) out.push({ ld: +s.death.ld, lm: +s.death.lm, title: (s.role === 'Chồng' ? 'Ông ' : 'Bà ') + s.name, sub: `${s.role || 'Phối ngẫu'} của ${p.name}`, personId: p.id });
     });

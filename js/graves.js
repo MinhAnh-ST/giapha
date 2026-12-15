@@ -146,7 +146,7 @@ export async function renderGraveMap(el) {
       ${g.photos?.[0] ? `<img src="${esc(g.photos[0])}" alt="Ảnh mộ" style="width:100%;height:170px;object-fit:cover">` : ''}
       <div style="padding:14px" class="stack">
         <div><div class="eyebrow">${esc(F.GRAVE_TYPES[g.type] || 'Mộ')}${g.area ? ' · ' + esc(g.area) : ''}</div><h3 style="font-size:18px;margin:4px 0 0">${esc(g.title)}</h3>
-        ${people.map((p) => `<a class="small" href="#/nguoi/${p.id}">${esc(F.displayName(p))} — Đời ${F.genOf(p.id)}</a>`).join('<br>')}</div>
+        ${people.map((p) => `<a class="small" href="#/nguoi/${p.id}">${esc(F.displayName(p))} — ${F.genLabel(F.genOf(p.id))}</a>`).join('<br>')}</div>
         ${g.directions ? `<div class="note small"><b>Đường đi:</b> ${esc(g.directions)}</div>` : ''}
         ${g.warn ? `<div class="note warn small">${esc(g.warn)}</div>` : ''}
         <a class="btn primary" target="_blank" rel="noopener" href="${dirUrl(g)}">${icon('nav', 18)}Chỉ đường (Google Maps)</a>
@@ -180,7 +180,7 @@ export function renderGrave(el, q, id) {
         <div class="eyebrow">${esc(F.GRAVE_TYPES[g.type] || 'Mộ')}${g.area ? ' · ' + esc(g.area) : ''}</div>
         <h1 style="font-size:28px;color:var(--red);margin:6px 0 10px">${esc(g.title)}</h1>
         <div class="kv">
-          <div>Người an táng</div><div>${people.map((p) => `<a href="#/nguoi/${p.id}">${esc(F.displayName(p))}</a> <span class="tiny muted">Đời ${F.genOf(p.id)}${p.death?.ld ? ', kỵ ' + esc(F.lunarText(p.death)) : ''}</span>`).join('<br>') || '—'}</div>
+          <div>Người an táng</div><div>${people.map((p) => `<a href="#/nguoi/${p.id}">${esc(F.displayName(p))}</a> <span class="tiny muted">${F.genLabel(F.genOf(p.id))}${p.death?.ld ? ', kỵ ' + esc(F.lunarText(p.death)) : ''}</span>`).join('<br>') || '—'}</div>
           <div>Tọa độ</div><div>${(+g.lat).toFixed(5)}, ${(+g.lng).toFixed(5)}</div>
           ${g.directions ? `<div>Đường đi</div><div>${esc(g.directions)}</div>` : ''}
           ${g.note ? `<div>Ghi chú</div><div>${esc(g.note)}</div>` : ''}
@@ -228,7 +228,7 @@ export async function renderGravePin(el, q) {
   </div>`;
   const form = $('#gf', el);
   const drawPeople = () => {
-    $('#gp-list', el).innerHTML = g.personIds.map((id, i) => { const p = F.person(id); return p ? `<div class="row between pill" style="border-radius:10px">${esc(F.displayName(p))} — Đời ${F.genOf(id)}<button type="button" class="icon-btn" data-rm="${i}" aria-label="Bỏ">${icon('x', 16)}</button></div>` : ''; }).join('');
+    $('#gp-list', el).innerHTML = g.personIds.map((id, i) => { const p = F.person(id); return p ? `<div class="row between pill" style="border-radius:10px">${esc(F.displayName(p))} — ${F.genLabel(F.genOf(id))}<button type="button" class="icon-btn" data-rm="${i}" aria-label="Bỏ">${icon('x', 16)}</button></div>` : ''; }).join('');
     if (!form.title.value || form.title.dataset.auto) { const ps = g.personIds.map(F.person).filter(Boolean); form.title.value = ps.length ? 'Mộ ' + ps.map((p) => F.displayName(p)).join(' & ') : ''; form.title.dataset.auto = '1'; }
   };
   form.title.addEventListener('input', () => delete form.title.dataset.auto);
@@ -305,7 +305,7 @@ export async function renderChapMa(el) {
         ${g.warn ? `<span class="tag red" title="${esc(g.warn)}">Lưu ý</span>` : ''}
         <a class="btn sm" target="_blank" rel="noopener" href="${dirUrl(g)}" aria-label="Chỉ đường">${icon('nav', 16)}</a></div>`).join('')}</div>`).join('') || '<div class="empty">Chưa ghim mộ nào. Bấm “Ghim mộ mới” khi ra tới mộ.</div>'}
     ${missing.length ? `<div class="card pad"><h3>${missing.length} người đã mất chưa có vị trí mộ</h3><div class="small muted" style="margin-bottom:8px">Ai biết mộ ở đâu, ra tới nơi bấm “Ghim” để bổ sung.</div>
-      ${missing.slice(0, 40).map((p) => `<div class="row between" style="padding:6px 0;border-bottom:1px dashed var(--line)"><a href="#/nguoi/${p.id}">${esc(F.displayName(p))}</a><span class="row"><span class="tiny muted">Đời ${F.genOf(p.id)}</span>${can.member() ? `<a class="btn sm" href="#/mo-phan/ghim?person=${p.id}">Ghim</a>` : ''}</span></div>`).join('')}</div>` : ''}
+      ${missing.slice(0, 40).map((p) => `<div class="row between" style="padding:6px 0;border-bottom:1px dashed var(--line)"><a href="#/nguoi/${p.id}">${esc(F.displayName(p))}</a><span class="row"><span class="tiny muted">${F.genLabel(F.genOf(p.id))}</span>${can.member() ? `<a class="btn sm" href="#/mo-phan/ghim?person=${p.id}">Ghim</a>` : ''}</span></div>`).join('')}</div>` : ''}
   </div></div>`;
   $('#cm', el).onchange = async (e) => {
     const c = e.target.closest('[data-v]'); if (!c) return;

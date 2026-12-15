@@ -254,7 +254,12 @@ export async function bulkPeople(list, privMap = {}) {
       if (!data) continue;
       (groups[chunkOf(p.id)] ||= {})[p.id] = JSON.parse(JSON.stringify(data));
     }
-    for (const [c, map] of Object.entries(groups)) await f.setDoc(f.doc(db, col, c), { p: map }, { merge: true });
+    for (const [c, map] of Object.entries(groups)) {
+      // Ghi đè trọn từng người (nhập lại file thì trường cũ bị bỏ đi đúng như file mới)
+      const upd = {}; Object.entries(map).forEach(([id, v]) => (upd['p.' + id] = v));
+      try { await f.updateDoc(f.doc(db, col, c), upd); }
+      catch (e) { await f.setDoc(f.doc(db, col, c), { p: map }, { merge: true }); }
+    }
   }
   list.forEach((p) => state.people.set(p.id, p));
   Object.assign(state.priv, privMap);

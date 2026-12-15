@@ -6,7 +6,7 @@ import { pageHead, personDatalist, pickId, pickLabel } from './app.js';
 import { computeLayout, stageHTML } from './tree.js';
 import { qrSvg } from './admin.js';
 
-const P = { branch: '', from: 1, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3' };
+const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3' };
 const PAPER = { A3: [1500, 1040, 'A3'], A2: [2120, 1500, 'A2'], A1: [3000, 2120, 'A1'], A0: [4240, 3000, 'A0'] };
 let SHEET = { w: 1500, h: 1040 };
 const words = (t) => (t || '').split(/\s+/).filter(Boolean).map((w) => `<span>${esc(w)}</span>`).join('');
@@ -17,11 +17,13 @@ export function renderPrint(el) {
   const branches = [...new Set([...state.people.values()].map((p) => F.branchOf(p.id)).filter(Boolean))];
   const mg = F.maxGen();
   if (!P.to) P.to = mg;
+  if (P.from === null) P.from = F.minGen();
+  const gr = F.genRange();
   el.innerHTML = `<div class="no-print">${pageHead('In phả đồ', 'Chọn phái và số đời rồi bấm In (chọn “Lưu thành PDF” để có file) hoặc tải ảnh PNG. Giấy khổ A3 ngang là đẹp nhất để treo trong ngày họp họ, Chạp mả.')}
     <div class="card pad row" style="margin-bottom:16px">
       <select class="inp" style="width:auto" id="pb" aria-label="Phái"><option value="">Toàn tộc</option>${branches.map((b) => `<option ${P.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
-      <label class="small">Từ đời <select class="inp" style="width:auto" id="pf">${Array.from({ length: mg }, (_, i) => `<option ${P.from === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
-      <label class="small">đến đời <select class="inp" style="width:auto" id="pt">${Array.from({ length: mg }, (_, i) => `<option ${P.to === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <label class="small">Từ <select class="inp" style="width:auto" id="pf">${gr.map((g) => `<option value="${g}" ${P.from === g ? 'selected' : ''}>${F.genLabel(g)}</option>`).join('')}</select></label>
+      <label class="small">đến <select class="inp" style="width:auto" id="pt">${gr.map((g) => `<option value="${g}" ${P.to === g ? 'selected' : ''}>${F.genLabel(g)}</option>`).join('')}</select></label>
       <label class="chk small"><input type="checkbox" id="ps" ${P.spouses ? 'checked' : ''}>Vợ / chồng</label>
       <label class="chk small"><input type="checkbox" id="pm" ${P.meta ? 'checked' : ''}>Năm sinh · kỵ nhật</label>
       <label class="small">Khổ giấy <select class="inp" style="width:auto" id="pz">${Object.keys(PAPER).map((k) => `<option ${P.paper === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
@@ -50,7 +52,7 @@ export function renderPrint(el) {
       <div class="cau-doi" style="width:${cdw}px"><div>${words(s2.cauDoiTrai)}</div></div>
       <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:26px 0 16px;min-width:0">
         <div class="row" style="gap:18px;flex-wrap:nowrap">${cloud(false)}<div class="banner">Gia Phả ${esc(s2.familyName)}</div>${cloud(true)}</div>
-        <div style="font-family:var(--serif);color:var(--gold-ink);margin-top:12px;font-size:15px;letter-spacing:1px">${esc(s2.placeOld || s2.place)} · Thủy tổ ${esc(s2.founder)}${P.branch ? ' · ' + esc(P.branch) : ''} · Đời ${P.from}–${Math.max(P.from, P.to)}</div>
+        <div style="font-family:var(--serif);color:var(--gold-ink);margin-top:12px;font-size:15px;letter-spacing:1px">${esc(s2.placeOld || s2.place)} · Thủy tổ ${esc(s2.founder)}${P.branch ? ' · ' + esc(P.branch) : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}</div>
         <div style="flex:1;width:100%;display:flex;justify-content:center;align-items:flex-start;margin-top:22px;overflow:hidden">
           <div style="position:relative;width:${L.width * k}px;height:${L.height * k}px"><div class="stage" style="width:${L.width}px;height:${L.height}px;transform:scale(${k})">${stageHTML(L, { spouses: P.spouses, compact: true, line: L.H, meta: P.meta ? undefined : '' })}</div></div>
         </div>

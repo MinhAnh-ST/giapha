@@ -116,7 +116,7 @@ function shell() {
   q.addEventListener('input', () => {
     const res = F.search(q.value, 12);
     pop.classList.toggle('hidden', !q.value.trim());
-    pop.innerHTML = res.length ? res.map((p) => `<a href="#/nguoi/${p.id}"><span><b>${esc(F.displayName(p))}</b>${p.commonName ? ` <span class="muted small">(${esc(p.commonName)})</span>` : ''}</span><span class="tiny muted">Đời ${F.genOf(p.id)}</span></a>`).join('')
+    pop.innerHTML = res.length ? res.map((p) => `<a href="#/nguoi/${p.id}"><span><b>${esc(F.displayName(p))}</b>${p.commonName ? ` <span class="muted small">(${esc(p.commonName)})</span>` : ''}</span><span class="tiny muted">${F.genLabel(F.genOf(p.id))}</span></a>`).join('')
       : `<div class="empty small" style="padding:16px">Không thấy ai tên như vậy</div>`;
   });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') pop.querySelector('a')?.click(); if (e.key === 'Escape') { q.value = ''; pop.classList.add('hidden'); } });
@@ -224,7 +224,7 @@ function membersList(el) {
     const f = F.fold(ls.q);
     let rows = all.filter((p) =>
       (!f || F.fold(p.name + ' ' + (p.commonName || '')).includes(f)) &&
-      (!ls.branch || F.branchOf(p.id) === ls.branch) && (!ls.gen || F.genOf(p.id) === +ls.gen) &&
+      (!ls.branch || F.branchOf(p.id) === ls.branch) && (ls.gen === '' || F.genOf(p.id) === +ls.gen) &&
       (!ls.gender || p.gender === ls.gender) && (ls.alive === '' || String(!!p.alive) === ls.alive));
     rows.sort((a, b) => F.genOf(a.id) - F.genOf(b.id) || (F.branchOf(a.id) > F.branchOf(b.id) ? 1 : -1) || (a.order || 99) - (b.order || 99));
     const per = 50, pages = Math.max(1, Math.ceil(rows.length / per));
@@ -233,7 +233,7 @@ function membersList(el) {
     $('#mtable').innerHTML = `<table class="tbl"><thead><tr><th>Họ tên</th><th>Đời</th><th>Phái</th><th>Thứ</th><th>Cha / mẹ</th><th>Tình trạng</th><th>Năm sinh · Kỵ nhật</th></tr></thead><tbody>
       ${slice.map((p) => { const par = F.parentOf(p); return `<tr>
         <td><a href="#/nguoi/${p.id}"><b>${esc(F.displayName(p))}</b></a>${p.commonName ? `<div class="tiny muted">${esc(p.commonName)}</div>` : ''}</td>
-        <td>${F.genOf(p.id)}</td><td>${esc(F.branchOf(p.id) || '—')}</td><td>${esc(F.thuName(p.order))}</td>
+        <td>${F.genOf(p.id) >= 1 ? F.genOf(p.id) : 'Tiền nhân'}</td><td>${esc(F.branchOf(p.id) || '—')}</td><td>${esc(F.thuName(p.order))}</td>
         <td>${par ? `<a href="#/nguoi/${par.id}">${esc(par.name)}</a>` : '—'}</td>
         <td>${p.alive ? '<span class="tag ok">Còn sống</span>' : '<span class="tag">Đã mất</span>'} ${p.gender === 'nu' ? '<span class="tag pink">Nữ</span>' : ''}${p.adopted ? ' <span class="tag blue">Dưỡng tử</span>' : ''}</td>
         <td class="small">${p.alive ? esc(p.birthYear || '') : esc(F.lunarText(p.death) || '')}</td></tr>`; }).join('') || `<tr><td colspan="7" class="empty">Không có ai khớp bộ lọc</td></tr>`}
@@ -246,7 +246,7 @@ function membersList(el) {
       <div class="row" style="margin-bottom:14px">
         <input class="inp" style="max-width:260px" id="f-q" placeholder="Tìm tên…" value="${esc(ls.q)}" aria-label="Tìm tên">
         <select class="inp" style="width:auto" id="f-branch" aria-label="Phái"><option value="">Tất cả phái</option>${branches.map((b) => `<option ${ls.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
-        <select class="inp" style="width:auto" id="f-gen" aria-label="Đời"><option value="">Mọi đời</option>${Array.from({ length: F.maxGen() }, (_, i) => `<option value="${i + 1}" ${+ls.gen === i + 1 ? 'selected' : ''}>Đời ${i + 1}</option>`).join('')}</select>
+        <select class="inp" style="width:auto" id="f-gen" aria-label="Đời"><option value="">Mọi đời</option>${F.genRange().map((g) => `<option value="${g}" ${ls.gen !== '' && +ls.gen === g ? 'selected' : ''}>${F.genLabel(g)}</option>`).join('')}</select>
         <select class="inp" style="width:auto" id="f-gender" aria-label="Giới tính"><option value="">Nam &amp; nữ</option><option value="nam" ${ls.gender === 'nam' ? 'selected' : ''}>Nam</option><option value="nu" ${ls.gender === 'nu' ? 'selected' : ''}>Nữ</option></select>
         <select class="inp" style="width:auto" id="f-alive" aria-label="Tình trạng"><option value="">Còn sống &amp; đã mất</option><option value="true" ${ls.alive === 'true' ? 'selected' : ''}>Còn sống</option><option value="false" ${ls.alive === 'false' ? 'selected' : ''}>Đã mất</option></select>
         <span class="small muted" id="mcount" style="margin-left:auto"></span>
@@ -291,7 +291,7 @@ function profile(el, q, id) {
     </div>
     <div class="stack">
       <div class="card pad">
-        <div class="eyebrow">Đời thứ ${F.genOf(p.id)}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}${p.order ? ' · Con thứ ' + esc(F.thuName(p.order)) : ''}${p.title ? ' · ' + esc(p.title) : ''}</div>
+        <div class="eyebrow">${F.genLabel(F.genOf(p.id), true)}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}${p.order ? ' · Con thứ ' + esc(F.thuName(p.order)) : ''}${p.title ? ' · ' + esc(p.title) : ''}</div>
         <h1 style="font-size:30px;margin:6px 0 4px;color:var(--red)">${esc(F.displayName(p))}</h1>
         <div class="row">${p.alive ? '<span class="tag ok">Còn sống</span>' : '<span class="tag">Đã mất</span>'}${p.adopted ? '<span class="tag blue">Dưỡng tử</span>' : ''}${p.gender === 'nu' ? '<span class="tag pink">Nữ</span>' : ''}</div>
         <div class="kv" style="margin-top:14px">
@@ -307,7 +307,7 @@ function profile(el, q, id) {
         ${!can.member() && p.alive ? '<div class="note small" style="margin-top:12px">Thông tin liên lạc chỉ hiện với thành viên đã đăng nhập.</div>' : ''}
       </div>
       ${p.spouses?.length ? `<div class="card pad"><h3>Phối ngẫu</h3><div class="stack" style="gap:8px">${p.spouses.map((s) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div><b>${esc(s.role || '')}:</b> ${esc(s.name)}${s.origin ? ` <span class="muted small">— quê ${esc(s.origin)}</span>` : ''}</div><div class="small muted">${s.alive ? 'Còn sống' : (s.death?.ld ? 'Kỵ nhật ' + esc(F.lunarText(s.death)) : 'Đã mất')}</div></div>`).join('')}</div></div>` : ''}
-      ${children.length && F.showsDescendants(p) ? `<div class="card pad"><h3>Con (Đời ${F.genOf(p.id) + 1})</h3>${byMother}</div>` : ''}
+      ${children.length && F.showsDescendants(p) ? `<div class="card pad"><h3>Con (${F.genLabel(F.genOf(p.id) + 1)})</h3>${byMother}</div>` : ''}
       ${children.length && !F.showsDescendants(p) ? `<div class="card pad"><h3>Con</h3><div class="pills">${children.map(pill).join('')}</div><div class="tiny muted" style="margin-top:8px">Con của con gái (bên ngoại) — hiện vì đã được ghi vào phả.</div></div>` : ''}
       ${siblings.length ? `<div class="card pad"><h3>Anh chị em ruột</h3><div class="pills">${siblings.map(pill).join('')}</div></div>` : ''}
       ${p.bio ? `<div class="card pad"><h3>Tiểu sử · công trạng</h3><div class="bio">${esc(p.bio)}</div></div>` : ''}
@@ -356,7 +356,7 @@ function memorials(el) {
 export function personDatalist(id = 'dl-people') {
   return `<datalist id="${id}">${[...state.people.values()].map((p) => `<option value="${esc(pickLabel(p))}"></option>`).join('')}</datalist>`;
 }
-export const pickLabel = (p) => `${p.name} — Đời ${F.genOf(p.id)}${F.branchOf(p.id) ? ', ' + F.branchOf(p.id) : ''} #${p.id}`;
+export const pickLabel = (p) => `${p.name} — ${F.genLabel(F.genOf(p.id))}${F.branchOf(p.id) ? ', ' + F.branchOf(p.id) : ''} #${p.id}`;
 export const pickId = (v) => { const m = String(v || '').match(/#([\w-]+)\s*$/); return m && state.people.has(m[1]) ? m[1] : null; };
 
 function xungHo(el, q) {
@@ -385,7 +385,7 @@ function xungHo(el, q) {
       <h1 style="font-size:44px">${esc(r.aCallsB)}</h1>
       ${r.bCallsA ? `<p>${esc(B.name)} gọi ${esc(A.name)} là <b style="color:#fff">${esc(r.bCallsA)}</b>.</p>` : ''}</div>
       ${r.path.length ? `<div class="card pad" style="margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">Đường quan hệ${r.lca ? ' — tổ chung: ' + esc(F.displayName(r.lca)) : ''}</div>
-      ${r.path.map((p) => `<div class="row" style="padding:4px 0"><span style="width:9px;height:9px;border-radius:50%;background:${p.id === ia || p.id === ib ? 'var(--red)' : 'var(--gold)'}"></span><a href="#/nguoi/${p.id}">${esc(p.name)}</a><span class="tiny muted">Đời ${F.genOf(p.id)}${p.order ? ', thứ ' + esc(F.thuName(p.order)) : ''}</span></div>`).join('')}</div>` : ''}`;
+      ${r.path.map((p) => `<div class="row" style="padding:4px 0"><span style="width:9px;height:9px;border-radius:50%;background:${p.id === ia || p.id === ib ? 'var(--red)' : 'var(--gold)'}"></span><a href="#/nguoi/${p.id}">${esc(p.name)}</a><span class="tiny muted">${F.genLabel(F.genOf(p.id))}${p.order ? ', thứ ' + esc(F.thuName(p.order)) : ''}</span></div>`).join('')}</div>` : ''}`;
   };
   $('#xa').addEventListener('change', run); $('#xb').addEventListener('change', run);
   run();

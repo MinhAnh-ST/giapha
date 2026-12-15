@@ -77,7 +77,7 @@ export function editPerson(p, opts = {}) {
         <label class="f">Mẹ là<select name="otherParentIdx" data-num id="mother-sel"></select></label>
       </div>
       <div class="row"><label class="chk"><input type="checkbox" name="adopted" ${base.adopted ? 'checked' : ''}>Con nuôi (dưỡng tử)</label>
-        <label class="f" style="flex-direction:row;align-items:center;gap:8px">Đời gốc <input name="rootGen" data-num value="${base.rootGen || ''}" style="width:70px" placeholder="1"></label><span class="tiny muted">(chỉ cho người không có cha mẹ trong phả)</span></div>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">Đời gốc <input name="rootGen" data-num value="${base.rootGen ?? ''}" style="width:70px" placeholder="1"></label><span class="tiny muted">(chỉ cho người không có cha mẹ trong phả; ghi 0 hoặc số âm nếu là tiền nhân phía trên Thủy tổ, VD họ ngoại giữ đất hương hỏa)</span></div>
     </div></fieldset>
     <fieldset><legend>Danh xưng</legend><div class="grid3">
       <label class="f">Tên tự<input name="tenTu" value="${esc(base.tenTu || '')}"></label>
@@ -141,7 +141,7 @@ export function editPerson(p, opts = {}) {
     const out = { ...(p || {}), ...d, parentId: pid, spouses: toArr(d.spouses).filter((s) => s.name) };
     delete out.priv; delete out.parentPick;
     if (out.alive) out.death = null;
-    if (!out.rootGen) delete out.rootGen;
+    if (out.rootGen === null || out.rootGen === undefined || out.rootGen === '' || out.parentId) delete out.rootGen;
     if (!out.branch) delete out.branch;
     out.updatedAt = Date.now();
     const privData = Object.values(d.priv || {}).some(Boolean) || state.priv[p?.id] ? d.priv : undefined;
@@ -183,7 +183,7 @@ async function tabPending(box) {
   };
   box.innerHTML = `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Người gửi</th><th>Loại</th><th>Nội dung</th><th>Gắn vào</th><th>Gửi lúc</th><th></th></tr></thead><tbody>
     ${pend.map((s) => `<tr><td><b>${esc(s.submitter || '')}</b>${s.contact ? `<div class="tiny muted">${esc(s.contact)}</div>` : ''}</td><td><span class="tag">${kindName[s.kind] || s.kind}</span></td><td>${summary(s)}</td>
-      <td class="small">${s.data?.parentId && F.person(s.data.parentId) ? esc(F.person(s.data.parentId).name) + ' (Đời ' + F.genOf(s.data.parentId) + ')' : s.data?.personId && F.person(s.data.personId) ? esc(F.person(s.data.personId).name) : '—'}</td>
+      <td class="small">${s.data?.parentId && F.person(s.data.parentId) ? esc(F.person(s.data.parentId).name) + ' (' + F.genLabel(F.genOf(s.data.parentId)) + ')' : s.data?.personId && F.person(s.data.personId) ? esc(F.person(s.data.personId).name) : '—'}</td>
       <td class="small">${ago(s.createdAt)}</td><td><button class="btn sm primary" data-open="${s.id}">Xem &amp; duyệt</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Không có phiếu nào đang chờ</td></tr>'}
   </tbody></table></div></div>
   ${done.length ? `<h3 style="margin:22px 0 10px">Đã xử lý gần đây</h3><div class="card"><div class="tbl-wrap"><table class="tbl"><tbody>${done.map((s) => `<tr><td>${esc(s.submitter || '')}</td><td>${kindName[s.kind] || ''}</td><td>${summary(s)}</td><td>${s.status === 'approved' ? '<span class="tag ok">Đã duyệt</span>' : '<span class="tag red">Từ chối</span>'}</td><td class="small muted">${ago(s.doneAt || s.createdAt)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
@@ -351,14 +351,14 @@ function tabSettings(box) {
 }
 
 // --- Nhập / xuất
-const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi'];
+const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc'];
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function toCSV() {
   const rows = [COLS];
   for (const p of state.people.values()) {
     const pv = state.priv[p.id] || {};
     rows.push([p.id, p.name, p.gender, p.parentId || '', (p.otherParentIdx || 0) + 1, p.order || '', p.branch || '', p.commonName || '', p.tenTu || '', p.thuyHieu || '', p.title || '', p.alive ? 1 : 0, p.birthYear || '', p.death?.ld || '', p.death?.lm || '', p.death?.ly || '', p.marriedTo || '', p.adopted ? 1 : 0,
-      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.alive === false ? ' [mất' + (s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '']);
+      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.alive === false ? ' [mất' + (s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '']);
   }
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
@@ -401,7 +401,7 @@ function rowsToPeople(rows) {
     const alive = g('con_song') === '' ? !(num('ky_nhat_ngay') || num('nam_mat')) : ['1', 'x', 'co', 'có', 'true'].includes(F.fold(g('con_song')));
     const p = { id, name: g('ho_ten'), gender: gt || 'nam', parentId: g('cha_me_id') ? g('cha_me_id').replace(/[^\w-]/g, '_') : null, otherParentIdx: Math.max(0, (num('me_la_vo_so') || 1) - 1), order: num('thu'), branch: g('phai') || undefined,
       commonName: g('ten_thuong_goi'), tenTu: g('ten_tu'), thuyHieu: g('thuy_hieu'), title: g('chuc_danh'), alive, birthYear: num('nam_sinh'),
-      death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su') };
+      death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia') === '0' ? '' : g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su'), rootGen: g('doi_goc') === '' ? undefined : num('doi_goc') };
     Object.keys(p).forEach((k) => (p[k] === '' || p[k] === undefined) && delete p[k]);
     if (p.death && p.death.lm && (p.death.lm < 1 || p.death.lm > 12)) errors.push(`Dòng ${line}: tháng giỗ phải từ 1 đến 12`);
     if (g('dien_thoai') || g('dia_chi')) priv[id] = { phone: g('dien_thoai'), address: g('dia_chi') };
