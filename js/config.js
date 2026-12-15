@@ -6,12 +6,12 @@
 //    (Project settings → Your apps → Web app → SDK setup and configuration).
 //    Để trống apiKey thì trang chạy CHẾ ĐỘ DEMO với dữ liệu mẫu trong trình duyệt.
 export const FIREBASE = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyCRLE3zQkDmE_5_pSCcMlZ7FyPMEcm17Xs',
+  authDomain: 'giapha-8f029.firebaseapp.com',
+  projectId: 'giapha-8f029',
+  storageBucket: 'giapha-8f029.firebasestorage.app',
+  messagingSenderId: '172017906234',
+  appId: '1:172017906234:web:5dd14d1854b208a548bb03',
 };
 
 // 2) Cloudinary (tùy chọn) để tải ảnh lên miễn phí.
@@ -24,7 +24,7 @@ export const CLOUDINARY = {
 
 // 3) Thông tin mặc định lần đầu (sau đó admin sửa trong trang Quản trị → Cài đặt)
 export const DEFAULT_SETTINGS = {
-  familyName: 'Họ Lê',
+  familyName: 'Họ Nguyễn',
   place: 'Hoài Nhơn',
   placeOld: 'Hoài Nhơn, Bình Định (cũ)',
   placeNew: 'Phường Hoài Nhơn, tỉnh Gia Lai',
