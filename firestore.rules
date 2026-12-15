@@ -1,0 +1,65 @@
+rules_version = '2';
+// Quy tắc bảo mật cho gia phả. Dán toàn bộ vào Firebase Console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function memberDoc() { return /databases/$(database)/documents/members/$(request.auth.token.email.lower()); }
+    function hasRole(roles) { return signedIn() && exists(memberDoc()) && get(memberDoc()).data.role in roles; }
+    function isMember() { return hasRole(['member', 'editor', 'admin']); }
+    function isEditor() { return hasRole(['editor', 'admin']); }
+    function isAdmin()  { return hasRole(['admin']); }
+    function gravesPublic() {
+      let s = /databases/$(database)/documents/settings/site;
+      return exists(s) && get(s).data.get('gravesPublic', false) == true;
+    }
+    function inviteOpen(id) {
+      let p = /databases/$(database)/documents/invites/$(id);
+      return id is string && exists(p) && get(p).data.active == true;
+    }
+
+    // Thông tin chung của dòng họ: ai cũng đọc được (quét QR)
+    match /settings/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // Người trong phả (thông tin công khai), gom thành vài khối c0..c3
+    match /people/{chunk} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+    // Điện thoại, địa chỉ, ngày sinh: chỉ thành viên đăng nhập
+    match /private/{chunk} {
+      allow read: if isMember();
+      allow write: if isEditor();
+    }
+    // Mộ phần: thành viên, hoặc công khai nếu admin bật
+    match /graves/{chunk} {
+      allow read: if isMember() || gravesPublic();
+      allow write: if isEditor();
+    }
+    // Link mời: ai có link thì đọc được đúng link đó
+    match /invites/{id} {
+      allow get: if true;
+      allow list, write: if isEditor();
+    }
+    // Phiếu khai báo / đề xuất: người có link mời còn mở, hoặc thành viên, được GỬI; chỉ biên tập viên xem và duyệt
+    match /submissions/{id} {
+      allow create: if request.resource.data.status == 'pending'
+                    && (isMember() || inviteOpen(request.resource.data.get('inviteId', null)));
+      allow read, update, delete: if isEditor();
+    }
+    // Danh sách người được cấp quyền (id tài liệu = email viết thường)
+    match /members/{email} {
+      allow read: if isAdmin() || (signedIn() && request.auth.token.email.lower() == email);
+      allow write: if isAdmin();
+    }
+    match /log/{id} {
+      allow read, create: if isEditor();
+    }
+    // Đánh dấu đã viếng mộ mùa Chạp mả
+    match /visits/{id} {
+      allow read, write: if isMember();
+    }
+  }
+}
