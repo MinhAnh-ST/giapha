@@ -69,6 +69,7 @@ export function makeSample() {
         });
         if (gen === 3 && k === 0 && pi === 0) { p.commonName = 'Ông Hai Tư'; p.title = 'Trưởng chi'; }
         if (gen === 5 && k === 0 && rnd() > 0.4) p.commonName = 'Ông Hai ' + p.name.split(' ').pop();
+        if (alive && g === 'nam' && k === 0) { p.job = pick(['Giáo viên', 'Ngư dân', 'Kỹ sư xây dựng', 'Bác sĩ', 'Buôn bán']); }
         if (alive) priv[p.id] = { phone: '09' + String(10000000 + Math.floor(rnd() * 89999999)), address: 'Phường Hoài Nhơn, Gia Lai' };
         if (g === 'nam') next.push(p);
       }
@@ -76,6 +77,10 @@ export function makeSample() {
     frontier = next.slice(0, gen >= 5 ? 9 : 20);
   }
 
+  // Một hồ sơ có đủ sự nghiệp để xem thử
+  const t = people.find((p) => p.alive && p.gender === 'nam' && p.birthYear && p.birthYear < 1970) || people.find((p) => p.alive);
+  if (t) Object.assign(t, { job: 'Giáo viên', title: 'Hiệu trưởng', education: 'Cử nhân Sư phạm', honors: 'Nhà giáo ưu tú (2008). Công đức tu bổ từ đường năm 2015.',
+    career: [{ from: '1985', to: '1995', text: 'Trường cấp 2 Tam Quan — giáo viên Toán' }, { from: '1995', to: '2010', text: 'Trường THCS Hoài Thanh — hiệu trưởng' }, { from: '2010', to: '', text: 'Nghỉ hưu, Trưởng ban liên lạc họ' }] });
   // Một người mất ngoài biển (mộ gió)
   const sea = people.filter((p) => !p.alive && p.gender === 'nam')[12];
   if (sea) { sea.deathNote = 'Mất ngoài biển khi đi ghe, chưa tìm được thi thể'; }

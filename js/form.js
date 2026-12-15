@@ -37,6 +37,9 @@ export async function renderKhaiBao(el, q, token) {
         <label class="f">Con thứ mấy<select name="self.order" data-num>${Array.from({ length: 12 }, (_, i) => i + 2).map((n) => `<option value="${n}">${F.thuName(n)}${n === 2 ? ' (đầu lòng)' : ''}</option>`).join('')}</select></label>
         <label class="f">Năm sinh (dương)<input name="self.birthYear" data-num inputmode="numeric" id="kby"><small id="kbl"></small></label>
       </div>
+      <div class="grid3"><label class="f">Nghề nghiệp<input name="self.job" placeholder="VD: Giáo viên"></label><label class="f">Chức danh / chức vụ<input name="self.title"></label><label class="f">Học vấn<input name="self.education"></label></div>
+      <label class="f">Quá trình công tác <small>(mỗi dòng một giai đoạn, VD: 1990-2010: Trường THCS Hoài Thanh, hiệu trưởng)</small><textarea name="careerText" rows="3"></textarea></label>
+      <label class="f">Công trạng · khen thưởng · danh hiệu<textarea name="self.honors" rows="2"></textarea></label>
       <label class="chk"><input type="checkbox" id="kdead">Người này đã mất</label>
       <div class="grid2 hidden" id="kdeath"><label class="f">Ngày giỗ (âm lịch)<input name="self.death.ld" data-num inputmode="numeric" placeholder="ngày"></label><label class="f">Tháng giỗ (âm lịch)<input name="self.death.lm" data-num inputmode="numeric" placeholder="tháng"></label></div>
       <div class="grid2"><label class="f">Điện thoại / Zalo <small>(chỉ thành viên thấy)</small><input name="priv.phone" inputmode="tel"></label><label class="f">Nơi ở hiện nay <small>(chỉ thành viên thấy)</small><input name="priv.address"></label></div>
@@ -65,7 +68,7 @@ export async function renderKhaiBao(el, q, token) {
     const parentId = pickId(d.parentPick);
     if (!parentId && !d.parentText) return toast('Chọn cha/mẹ trong gia phả hoặc ghi tên cha và ông nội', 'err');
     const dead = $('#kdead', el).checked;
-    const self = { ...d.self, alive: !dead, death: dead ? d.self.death : null };
+    const self = { ...d.self, alive: !dead, death: dead ? d.self.death : null, career: F.parseCareer(d.careerText) };
     const data = {
       parentId, parentText: d.parentText, self, note: d.note, priv: d.priv,
       spouses: toArr(d.spouses).filter((s) => s.name).map((s) => ({ role: s.role, name: s.name, origin: s.origin, alive: true })),

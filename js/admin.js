@@ -1,5 +1,5 @@
 // Quản trị: sửa người, duyệt phiếu, link mời, phân quyền, cài đặt, nhập/xuất dữ liệu, nhật ký
-import { state, can, savePerson, saveSettings, saveGrave, submissions, invites, members, log, listLog, exportAll, importAll, bulkPeople, newId, compressImage } from './store.js';
+import { state, can, savePerson, saveSettings, saveGrave, submissions, invites, members, log, listLog, exportAll, importAll, bulkPeople, newId, compressImage, chunkSizes } from './store.js';
 import { CLOUDINARY, DEFAULT_SETTINGS } from './config.js';
 import * as F from './family.js';
 import { esc, $, $$, icon, toast, modal, closeModal, confirmBox, formData, download, copyText, ago, loadScript } from './util.js';
@@ -60,6 +60,7 @@ export function editPerson(p, opts = {}) {
   const pv = (p && state.priv[p.id]) || {};
   const par = base.parentId ? F.person(base.parentId) : null;
   let spouses = base.spouses || [];
+  let career = base.career?.length ? base.career : [];
   const body = modal(isNew ? 'Thêm người vào gia phả' : 'Sửa: ' + base.name, `
   <form id="pform" class="stack" autocomplete="off">
     <fieldset><legend>Cơ bản</legend><div class="stack">
@@ -79,10 +80,19 @@ export function editPerson(p, opts = {}) {
       <div class="row"><label class="chk"><input type="checkbox" name="adopted" ${base.adopted ? 'checked' : ''}>Con nuôi (dưỡng tử)</label>
         <label class="f" style="flex-direction:row;align-items:center;gap:8px">Đời gốc <input name="rootGen" data-num value="${base.rootGen ?? ''}" style="width:70px" placeholder="1"></label><span class="tiny muted">(chỉ cho người không có cha mẹ trong phả; ghi 0 hoặc số âm nếu là tiền nhân phía trên Thủy tổ, VD họ ngoại giữ đất hương hỏa)</span></div>
     </div></fieldset>
-    <fieldset><legend>Danh xưng</legend><div class="grid3">
+    <fieldset><legend>Danh xưng</legend><div class="grid2">
       <label class="f">Tên tự<input name="tenTu" value="${esc(base.tenTu || '')}"></label>
       <label class="f">Thụy hiệu<input name="thuyHieu" value="${esc(base.thuyHieu || '')}"></label>
-      <label class="f">Chức danh / vai trò<input name="title" value="${esc(base.title || '')}" placeholder="VD: Trưởng chi"></label>
+    </div></fieldset>
+    <fieldset><legend>Nghề nghiệp · sự nghiệp</legend><div class="stack">
+      <div class="grid3">
+        <label class="f">Nghề nghiệp<input name="job" value="${esc(base.job || '')}" placeholder="VD: Giáo viên, nông dân, ngư dân"></label>
+        <label class="f">Chức danh / chức vụ<input name="title" value="${esc(base.title || '')}" placeholder="VD: Trưởng chi, Hiệu trưởng"></label>
+        <label class="f">Học vấn / học vị<input name="education" value="${esc(base.education || '')}" placeholder="VD: Kỹ sư, Thạc sĩ"></label>
+      </div>
+      <div class="f"><span>Quá trình công tác</span><div class="stack" id="cr-box" style="gap:8px"></div>
+        <button type="button" class="btn sm" id="add-cr" style="align-self:flex-start">${icon('plus', 16)}Thêm giai đoạn</button></div>
+      <label class="f">Công trạng · khen thưởng · danh hiệu<textarea name="honors" placeholder="VD: Huân chương Kháng chiến hạng Nhì; Nhà giáo ưu tú; công đức xây từ đường…">${esc(base.honors || '')}</textarea></label>
     </div></fieldset>
     <fieldset><legend>Sinh — mất</legend><div class="stack">
       <div class="grid3">
@@ -102,7 +112,7 @@ export function editPerson(p, opts = {}) {
       <button type="button" class="btn sm" id="add-sp" style="margin-top:10px">${icon('plus', 16)}Thêm vợ / chồng</button></fieldset>
     <fieldset><legend>Ảnh &amp; tiểu sử</legend><div class="stack">
       ${photoField('photo', base.photo, 'Ảnh chân dung')}
-      <label class="f">Tiểu sử, công trạng<textarea name="bio">${esc(base.bio || '')}</textarea></label>
+      <label class="f">Tiểu sử<textarea name="bio">${esc(base.bio || '')}</textarea></label>
     </div></fieldset>
     <fieldset><legend>Riêng tư — chỉ thành viên xem</legend><div class="grid2">
       <label class="f">Ngày sinh đầy đủ<input name="priv.birthDate" value="${esc(pv.birthDate || '')}" placeholder="dd/mm/yyyy"></label>
@@ -115,8 +125,13 @@ export function editPerson(p, opts = {}) {
   </form>`, { wide: true });
   const form = $('#pform', body);
   const drawSp = () => { $('#sp-box', form).innerHTML = spouses.map(spouseRow).join('') || '<div class="small muted">Chưa có</div>'; };
+  const crRow = (c, i) => `<div class="row" style="flex-wrap:nowrap;align-items:center"><input class="inp" name="career.${i}.from" value="${esc(c.from || '')}" placeholder="Từ năm" style="width:84px" inputmode="numeric" aria-label="Từ năm"><span>–</span><input class="inp" name="career.${i}.to" value="${esc(c.to || '')}" placeholder="Đến (nay)" style="width:92px" aria-label="Đến năm"><input class="inp" name="career.${i}.text" value="${esc(c.text || '')}" placeholder="Nơi công tác, chức vụ" style="flex:1" aria-label="Nơi công tác, chức vụ"><button type="button" class="icon-btn" data-rmcr="${i}" aria-label="Bỏ giai đoạn">${icon('trash', 18)}</button></div>`;
+  const drawCr = () => { $('#cr-box', form).innerHTML = career.map(crRow).join('') || '<div class="small muted">Chưa có</div>'; };
+  const syncCr = () => { career = toArr(formData(form).career); };
   const syncSp = () => { spouses = toArr(formData(form).spouses); };
-  drawSp();
+  drawSp(); drawCr();
+  $('#add-cr', form).onclick = () => { syncCr(); career.push({}); drawCr(); };
+  $('#cr-box', form).addEventListener('click', (e) => { const b = e.target.closest('[data-rmcr]'); if (b) { syncCr(); career.splice(+b.dataset.rmcr, 1); drawCr(); } });
   $('#add-sp', form).onclick = () => { syncSp(); spouses.push({ role: form.gender.value === 'nu' ? 'Chồng' : (spouses.length ? 'Kế thất' : 'Chánh thất'), alive: true }); drawSp(); };
   $('#sp-box', form).addEventListener('click', (e) => { const b = e.target.closest('[data-rmsp]'); if (b) { syncSp(); spouses.splice(+b.dataset.rmsp, 1); drawSp(); } });
   const mother = () => {
@@ -138,7 +153,7 @@ export function editPerson(p, opts = {}) {
     const pid = form.parentPick.value.trim() ? pickId(form.parentPick.value) : null;
     if (form.parentPick.value.trim() && !pid) return toast('Chọn cha/mẹ trong danh sách gợi ý', 'err');
     if (pid && p && (pid === p.id || isDescendant(pid, p.id))) return toast('Không thể chọn chính mình hoặc con cháu làm cha mẹ', 'err');
-    const out = { ...(p || {}), ...d, parentId: pid, spouses: toArr(d.spouses).filter((s) => s.name) };
+    const out = { ...(p || {}), ...d, parentId: pid, spouses: toArr(d.spouses).filter((s) => s.name), career: toArr(d.career).filter((c) => c.text) };
     delete out.priv; delete out.parentPick;
     if (out.alive) out.death = null;
     if (out.rootGen === null || out.rootGen === undefined || out.rootGen === '' || out.parentId) delete out.rootGen;
@@ -201,6 +216,9 @@ function reviewSubmission(s, after) {
       <div class="kv"><div>Người khai</div><div><b>${esc(d.self?.name)}</b> ${d.self?.gender === 'nu' ? '(nữ)' : ''}${d.self?.commonName ? ' — ' + esc(d.self.commonName) : ''}</div>
       <div>Con của</div><div>${par ? esc(F.displayName(par)) + ' — Đời ' + F.genOf(par.id) : '<span class="tag red">Chưa chọn được cha/mẹ</span> ' + esc(d.parentText || '')}</div>
       <div>Con thứ</div><div>${esc(F.thuName(d.self?.order))}</div><div>Năm sinh</div><div>${esc(d.self?.birthYear || '')}</div>
+      <div>Nghề nghiệp</div><div>${esc([d.self?.job, d.self?.title, d.self?.education].filter(Boolean).join(' · ')) || '—'}</div>
+      <div>Quá trình công tác</div><div>${(d.self?.career || []).map((c) => esc(`${F.careerSpan(c)} ${c.text}`)).join('<br>') || '—'}</div>
+      <div>Công trạng</div><div>${esc(d.self?.honors || '') || '—'}</div>
       <div>Tình trạng</div><div>${d.self?.alive === false ? 'Đã mất — kỵ nhật ' + esc(F.lunarText(d.self?.death)) : 'Còn sống'}</div>
       <div>Vợ / chồng</div><div>${(d.spouses || []).map((x) => esc(`${x.role}: ${x.name}${x.origin ? ' (' + x.origin + ')' : ''}`)).join('<br>') || '—'}</div>
       <div>Các con</div><div>${(d.children || []).map((c) => esc(`${c.name} (${c.gender === 'nu' ? 'nữ' : 'nam'}${c.birthYear ? ', ' + c.birthYear : ''})`)).join('<br>') || '—'}</div>
@@ -350,15 +368,24 @@ function tabSettings(box) {
   };
 }
 
+// --- Dung lượng (gói miễn phí: mỗi khối tối đa 1 MiB, tổng 1 GiB)
+function usageNote() {
+  const sizes = Object.values(chunkSizes);
+  if (!sizes.length) return '';
+  const max = Math.max(...sizes), total = sizes.reduce((a, b) => a + b, 0);
+  const pct = Math.round((max / 1048576) * 100);
+  return `<div class="small"><b>Dung lượng gia phả:</b> ${(total / 1024).toFixed(0)} KB trên ${sizes.length} khối · khối đầy nhất ${pct}% <div class="progress" style="margin-top:6px"><i style="width:${Math.max(2, pct)}%"></i></div><span class="tiny muted">Giới hạn miễn phí 1 GiB — còn rất xa.</span></div>`;
+}
+
 // --- Nhập / xuất
-const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc'];
+const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc', 'nghe_nghiep', 'hoc_van', 'qua_trinh_cong_tac', 'cong_trang'];
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function toCSV() {
   const rows = [COLS];
   for (const p of state.people.values()) {
     const pv = state.priv[p.id] || {};
     rows.push([p.id, p.name, p.gender, p.parentId || '', (p.otherParentIdx || 0) + 1, p.order || '', p.branch || '', p.commonName || '', p.tenTu || '', p.thuyHieu || '', p.title || '', p.alive ? 1 : 0, p.birthYear || '', p.death?.ld || '', p.death?.lm || '', p.death?.ly || '', p.marriedTo || '', p.adopted ? 1 : 0,
-      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.alive === false ? ' [mất' + (s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '']);
+      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.alive === false ? ' [mất' + (s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '', p.job || '', p.education || '', F.careerText(p.career), p.honors || '']);
   }
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
@@ -401,7 +428,7 @@ function rowsToPeople(rows) {
     const alive = g('con_song') === '' ? !(num('ky_nhat_ngay') || num('nam_mat')) : ['1', 'x', 'co', 'có', 'true'].includes(F.fold(g('con_song')));
     const p = { id, name: g('ho_ten'), gender: gt || 'nam', parentId: g('cha_me_id') ? g('cha_me_id').replace(/[^\w-]/g, '_') : null, otherParentIdx: Math.max(0, (num('me_la_vo_so') || 1) - 1), order: num('thu'), branch: g('phai') || undefined,
       commonName: g('ten_thuong_goi'), tenTu: g('ten_tu'), thuyHieu: g('thuy_hieu'), title: g('chuc_danh'), alive, birthYear: num('nam_sinh'),
-      death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia') === '0' ? '' : g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su'), rootGen: g('doi_goc') === '' ? undefined : num('doi_goc') };
+      death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia') === '0' ? '' : g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su'), rootGen: g('doi_goc') === '' ? undefined : num('doi_goc'), job: g('nghe_nghiep'), education: g('hoc_van'), career: g('qua_trinh_cong_tac') ? F.parseCareer(g('qua_trinh_cong_tac')) : undefined, honors: g('cong_trang') };
     Object.keys(p).forEach((k) => (p[k] === '' || p[k] === undefined) && delete p[k]);
     if (p.death && p.death.lm && (p.death.lm < 1 || p.death.lm > 12)) errors.push(`Dòng ${line}: tháng giỗ phải từ 1 đến 12`);
     if (g('dien_thoai') || g('dia_chi')) priv[id] = { phone: g('dien_thoai'), address: g('dia_chi') };
@@ -416,7 +443,8 @@ function tabData(box) {
     <div class="card pad stack"><h3>Xuất dữ liệu</h3>
       <button class="btn" id="x-csv">${icon('download', 18)}Tải danh sách (Excel .csv)</button>
       <button class="btn" id="x-json">${icon('download', 18)}Tải bản sao lưu đầy đủ (.json)</button>
-      <div class="note small">Nên tải bản sao lưu mỗi khi sửa nhiều — cất vào Google Drive của gia đình.</div></div>
+      <div class="note small">Nên tải bản sao lưu mỗi khi sửa nhiều — cất vào Google Drive của gia đình.</div>
+      ${usageNote()}</div>
     <div class="card pad stack"><h3>Nhập từ Excel</h3>
       <div class="small">Điền theo file mẫu (mỗi người một dòng, cột <b>cha_me_id</b> ghi id của cha/mẹ). Trong Excel chọn <i>Lưu thành → CSV UTF-8</i>.</div>
       <div class="row"><button class="btn sm" id="tpl">${icon('download', 16)}Tải file mẫu</button>
@@ -425,7 +453,7 @@ function tabData(box) {
       <div id="imp-res"></div></div></div>`;
   $('#x-csv', box).onclick = () => download(`gia-pha-${Date.now()}.csv`, toCSV(), 'text/csv;charset=utf-8');
   $('#x-json', box).onclick = async () => download(`sao-luu-gia-pha-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportAll(), null, 1));
-  $('#tpl', box).onclick = () => download('mau-nhap-gia-pha.csv', '﻿' + [COLS, ['t1', 'Lê Văn A', 'nam', '', 1, 2, 'Phái Nhất', 'Ông Hai A', '', '', 'Trưởng chi', 0, 1890, 15, 8, 1960, '', 0, 'Chánh thất: Nguyễn Thị B (Tam Quan) [mất 3/10]', '', '', ''], ['t2', 'Lê Văn C', 'nam', 't1', 1, 2, '', '', '', '', '', 1, 1950, '', '', '', '', 0, 'Chánh thất: Trần Thị D', '', '0905000000', 'Hoài Nhơn']].map((r) => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  $('#tpl', box).onclick = () => download('mau-nhap-gia-pha.csv', '﻿' + [COLS, ['t1', 'Lê Văn A', 'nam', '', 1, 2, 'Phái Nhất', 'Ông Hai A', '', '', 'Trưởng chi', 0, 1890, 15, 8, 1960, '', 0, 'Chánh thất: Nguyễn Thị B (Tam Quan) [mất 3/10]', '', '', '', 1, 'Nông dân', '', '', 'Công đức hiến đất xây từ đường'], ['t2', 'Lê Văn C', 'nam', 't1', 1, 2, '', '', '', '', '', 1, 1950, '', '', '', '', 0, 'Chánh thất: Trần Thị D', '', '0905000000', 'Hoài Nhơn', '', 'Giáo viên', 'Cử nhân Sư phạm', '1972-1990: Trường cấp 2 Tam Quan, giáo viên; 1990-2010: Trường THCS Hoài Thanh, hiệu trưởng', 'Nhà giáo ưu tú']].map((r) => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   $('#in-csv', box).onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     const res = rowsToPeople(parseCSV(await f.text()));

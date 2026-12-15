@@ -241,7 +241,7 @@ export function renderTree(el, q = {}) {
       <div class="dh"><div class="av" style="background:${p.gender === 'nu' ? 'var(--nu)' : 'var(--nam)'};color:#fff;display:grid;place-items:center;font-weight:700;overflow:hidden">${p.photo ? `<img src="${esc(p.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(p.name.split(' ').pop().charAt(0))}</div>
         <div style="flex:1;min-width:0"><div style="font-family:var(--serif);font-weight:700;font-size:17px">${esc(F.displayName(p))}</div><div class="tiny muted">${p.gender === 'nu' ? 'Nữ' : 'Nam'} · ${F.genLabel(F.genOf(p.id))}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}</div></div>
         <button class="icon-btn" data-d="close" aria-label="Đóng">${icon('x')}</button></div>
-      <dl>${dl('Con thứ', esc(F.thuName(p.order)))}${dl('Tên thường gọi', esc(p.commonName))}${dl('Sinh', esc(F.birthText(p)))}${dl('Kỵ nhật', esc(F.deathText(p)))}
+      <dl>${dl('Con thứ', esc(F.thuName(p.order)))}${dl('Nghề nghiệp', esc(p.job))}${dl('Chức danh', esc(p.title))}${dl('Tên thường gọi', esc(p.commonName))}${dl('Sinh', esc(F.birthText(p)))}${dl('Kỵ nhật', esc(F.deathText(p)))}
         ${dl('Thân phụ', par ? `<a href="#/nguoi/${par.id}">${esc(par.name)}</a>` : '')}${dl('Vợ / chồng', esc((p.spouses || []).map((s) => s.name).join(', ')))}${dl('Số con', ks.length || '')}${dl('Xuất giá', esc(p.marriedTo))}</dl>
       <div class="acts">
         <a class="btn sm" href="#/nguoi/${p.id}">${icon('info', 16)}Xem hồ sơ đầy đủ</a>

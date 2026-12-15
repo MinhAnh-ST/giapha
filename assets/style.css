@@ -255,6 +255,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .pill .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;background:var(--nam)}
 .pill.nu .av{background:var(--nu)}
 .bio{white-space:pre-wrap;line-height:1.7}
+.timeline{border-left:2px solid var(--gold-2);margin-left:6px;padding-left:16px;display:flex;flex-direction:column;gap:12px}
+.tl{position:relative;display:flex;flex-direction:column;font-size:14.5px}
+.tl::before{content:"";position:absolute;left:-23px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--card)}
+.tl b{font-size:13px;color:var(--gold-ink)}
+.f > span{font-size:13px;font-weight:600;color:var(--ink-2)}
 
 /* ---------- Bản đồ ---------- */
 .map-wrap{position:relative;height:calc(100vh - 190px);min-height:480px;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}

@@ -74,8 +74,10 @@ chánh thất / kế thất / thứ thất, con theo từng bà; dưỡng tử; 
 
 ## Giới hạn miễn phí
 Firestore gói miễn phí: lưu 1 GiB, 50.000 lượt đọc và 20.000 lượt ghi mỗi ngày.
-Trang gom người trong phả vào 4 khối, nên mỗi lượt mở trang chỉ tốn khoảng 5–10 lượt đọc —
-đủ cho hàng nghìn lượt xem mỗi ngày.
+Trang gom người trong phả vào 16 khối (mỗi khối tối đa 1 MiB), nên mỗi lượt mở trang chỉ tốn khoảng
+17–20 lượt đọc — đủ cho khoảng 2.500 lượt xem mỗi ngày. Một hồ sơ đầy đủ (tiểu sử, quá trình công tác,
+công trạng) chỉ khoảng 2–4 KB chữ: 2.000 người cũng chưa tới 10 MB. Ảnh không lưu ở Firebase mà ở Cloudinary.
+Trang Quản trị → Nhập/xuất hiện dung lượng từng khối để theo dõi.
 
 ## Cấu trúc mã
 ```

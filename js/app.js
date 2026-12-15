@@ -291,8 +291,9 @@ function profile(el, q, id) {
     </div>
     <div class="stack">
       <div class="card pad">
-        <div class="eyebrow">${F.genLabel(F.genOf(p.id), true)}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}${p.order ? ' · Con thứ ' + esc(F.thuName(p.order)) : ''}${p.title ? ' · ' + esc(p.title) : ''}</div>
+        <div class="eyebrow">${F.genLabel(F.genOf(p.id), true)}${F.branchOf(p.id) ? ' · ' + esc(F.branchOf(p.id)) : ''}${p.order ? ' · Con thứ ' + esc(F.thuName(p.order)) : ''}</div>
         <h1 style="font-size:30px;margin:6px 0 4px;color:var(--red)">${esc(F.displayName(p))}</h1>
+        ${p.job || p.title ? `<div style="font-size:15px;color:var(--ink-2);margin-bottom:8px">${esc([p.title, p.job].filter(Boolean).join(' · '))}</div>` : ''}
         <div class="row">${p.alive ? '<span class="tag ok">Còn sống</span>' : '<span class="tag">Đã mất</span>'}${p.adopted ? '<span class="tag blue">Dưỡng tử</span>' : ''}${p.gender === 'nu' ? '<span class="tag pink">Nữ</span>' : ''}</div>
         <div class="kv" style="margin-top:14px">
           ${kv('Tên thường gọi', esc(p.commonName))}
@@ -310,7 +311,11 @@ function profile(el, q, id) {
       ${children.length && F.showsDescendants(p) ? `<div class="card pad"><h3>Con (${F.genLabel(F.genOf(p.id) + 1)})</h3>${byMother}</div>` : ''}
       ${children.length && !F.showsDescendants(p) ? `<div class="card pad"><h3>Con</h3><div class="pills">${children.map(pill).join('')}</div><div class="tiny muted" style="margin-top:8px">Con của con gái (bên ngoại) — hiện vì đã được ghi vào phả.</div></div>` : ''}
       ${siblings.length ? `<div class="card pad"><h3>Anh chị em ruột</h3><div class="pills">${siblings.map(pill).join('')}</div></div>` : ''}
-      ${p.bio ? `<div class="card pad"><h3>Tiểu sử · công trạng</h3><div class="bio">${esc(p.bio)}</div></div>` : ''}
+      ${p.job || p.education || p.career?.length || (p.title && p.title !== '') ? `<div class="card pad"><h3>Nghề nghiệp · sự nghiệp</h3>
+        <div class="kv">${kv('Nghề nghiệp', esc(p.job))}${kv('Chức danh', esc(p.title))}${kv('Học vấn', esc(p.education))}</div>
+        ${p.career?.length ? `<div class="eyebrow" style="margin:14px 0 8px">Quá trình công tác</div><div class="timeline">${p.career.map((c) => `<div class="tl"><b>${esc(F.careerSpan(c))}</b><span>${esc(c.text)}</span></div>`).join('')}</div>` : ''}</div>` : ''}
+      ${p.honors ? `<div class="card pad"><h3>Công trạng · khen thưởng</h3><div class="bio">${esc(p.honors)}</div></div>` : ''}
+      ${p.bio ? `<div class="card pad"><h3>Tiểu sử</h3><div class="bio">${esc(p.bio)}</div></div>` : ''}
     </div>
   </div>`;
   $('#ed') && ($('#ed').onclick = () => editPerson(p));

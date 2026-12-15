@@ -84,7 +84,7 @@ export function search(q, limit = 30) {
   if (!f) return [];
   const out = [];
   for (const p of state.people.values()) {
-    const hay = fold([p.name, p.commonName, p.thuyHieu, ...(p.spouses || []).map((s) => s.name)].join(' '));
+    const hay = fold([p.name, p.commonName, p.thuyHieu, p.job, p.title, ...(p.spouses || []).map((s) => s.name)].join(' '));
     if (hay.includes(f)) out.push(p);
     if (out.length >= limit) break;
   }
@@ -144,3 +144,15 @@ export function relation(aId, bId) {
   }
   return { aCallsB, bCallsA, path, lca, senior };
 }
+
+/** Quá trình công tác: mỗi dòng (hoặc ngăn bằng ;) dạng "1975-1980: Đơn vị, chức vụ" */
+export function parseCareer(text) {
+  return String(text || '').split(/\n|;/).map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = x.match(/^(\d{4}|\?)?\s*(?:[-–—]|đến)\s*(\d{4}|nay|hiện nay|\?)?\s*[:.]\s*(.+)$/i) || x.match(/^(\d{4})\s*[:.]\s*(.+)$/);
+    if (!m) return { from: '', to: '', text: x };
+    return m.length === 4 ? { from: m[1] || '', to: m[2] || '', text: m[3].trim() } : { from: m[1], to: '', text: m[2].trim() };
+  });
+}
+const span = (c, sep) => (c.from && c.to ? `${c.from}${sep}${c.to}` : c.from || (c.to ? `?${sep}${c.to}` : ''));
+export const careerText = (arr) => (arr || []).filter((c) => c.text).map((c) => (span(c, '-') ? span(c, '-') + ': ' : '') + c.text).join('; ');
+export const careerSpan = (c) => span(c, ' – ');

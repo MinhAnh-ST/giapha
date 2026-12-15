@@ -4,8 +4,11 @@ import { FIREBASE, DEFAULT_SETTINGS } from './config.js';
 import { makeSample } from './sample.js';
 
 const FB_VER = '10.12.2';
-const CHUNKS = 4;
-const chunkOf = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'c' + (h % CHUNKS); };
+// 16 khối × tối đa 1 MiB mỗi khối: đủ cho vài nghìn hồ sơ có tiểu sử, quá trình công tác dài
+const CHUNKS = 16;
+const loc = { people: {}, private: {}, graves: {} }; // người/mộ đang nằm ở khối nào (dữ liệu cũ có thể ở khối khác)
+const chunkOf = (id, col = 'people') => loc[col]?.[id] || (() => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'c' + (h % CHUNKS); })();
+export const chunkSizes = {};
 export const newId = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export const state = {
@@ -79,28 +82,30 @@ async function fbReadAll() {
   state.settings = { ...DEFAULT_SETTINGS, ...(s?.exists() ? s.data() : {}) };
   const ppl = new Map();
   const snap = await f.getDocs(f.collection(db, 'people')).catch(() => null);
-  snap?.forEach((d) => Object.entries(d.data().p || {}).forEach(([id, p]) => ppl.set(id, { ...p, id })));
+  snap?.forEach((d) => { chunkSizes[d.id] = JSON.stringify(d.data()).length; Object.entries(d.data().p || {}).forEach(([id, p]) => { loc.people[id] = d.id; ppl.set(id, { ...p, id }); }); });
   state.people = ppl;
   state.priv = {};
   if (can.member()) {
     const ps = await f.getDocs(f.collection(db, 'private')).catch(() => null);
-    ps?.forEach((d) => Object.assign(state.priv, d.data().p || {}));
+    ps?.forEach((d) => Object.entries(d.data().p || {}).forEach(([id, v]) => { loc.private[id] = d.id; state.priv[id] = v; }));
   }
   state.graves = [];
   if (can.seeGraves()) {
     const gs = await f.getDocs(f.collection(db, 'graves')).catch(() => null);
-    gs?.forEach((d) => Object.entries(d.data().p || {}).forEach(([id, g]) => state.graves.push({ ...g, id })));
+    gs?.forEach((d) => Object.entries(d.data().p || {}).forEach(([id, g]) => { loc.graves[id] = d.id; state.graves.push({ ...g, id }); }));
   }
 }
 async function fbPutChunk(col, id, data) {
   const { f, db } = fb;
-  const ref = f.doc(db, col, chunkOf(id));
+  const c = chunkOf(id, col);
+  const ref = f.doc(db, col, c);
   const clean = data === null ? f.deleteField() : JSON.parse(JSON.stringify(data));
   try { await f.updateDoc(ref, { ['p.' + id]: clean }); }
   catch (e) {
     if (data === null) return;
     await f.setDoc(ref, { p: { [id]: clean } }, { merge: true });
   }
+  if (data === null) delete loc[col][id]; else loc[col][id] = c;
 }
 
 // ---------------- CHUNG ----------------
@@ -252,13 +257,14 @@ export async function bulkPeople(list, privMap = {}) {
     for (const p of list) {
       const data = col === 'people' ? strip(p) : privMap[p.id];
       if (!data) continue;
-      (groups[chunkOf(p.id)] ||= {})[p.id] = JSON.parse(JSON.stringify(data));
+      (groups[chunkOf(p.id, col)] ||= {})[p.id] = JSON.parse(JSON.stringify(data));
     }
     for (const [c, map] of Object.entries(groups)) {
       // Ghi đè trọn từng người (nhập lại file thì trường cũ bị bỏ đi đúng như file mới)
       const upd = {}; Object.entries(map).forEach(([id, v]) => (upd['p.' + id] = v));
       try { await f.updateDoc(f.doc(db, col, c), upd); }
       catch (e) { await f.setDoc(f.doc(db, col, c), { p: map }, { merge: true }); }
+      Object.keys(map).forEach((id) => (loc[col][id] = c));
     }
   }
   list.forEach((p) => state.people.set(p.id, p));
