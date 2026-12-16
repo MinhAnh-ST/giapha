@@ -44,7 +44,7 @@ export function renderPrint(el) {
     const probe = decoratedSheet({ w: s.w, h: s.h, title: '' });
     const aw = probe.area.w - 20, ah = probe.area.h - 10;
     const base = { roots, spouses: P.spouses, genFrom: P.from, genTo: Math.max(P.from, P.to) };
-    const lay = (h) => computeLayout(h ? { ...base, horizontal: true, dim: { cw: 116, sw: 104, h: 32, gyH: 30, gap: 3 } } : { ...base, dim: { cw: 82, sw: 76, h: 66, gy: 40, gx: 8, gap: 4 } });
+    const lay = (h) => computeLayout(h ? { ...base, horizontal: true, dim: { cw: 124, sw: 124, h: 34, gyH: 30, gap: 3 } } : { ...base, dim: { cw: 82, sw: 76, h: 66, gy: 40, gx: 8, gap: 4 } });
     const fitK = (L) => Math.min(1.5, aw / Math.max(1, L.width), ah / Math.max(1, L.height));
     let L;
     if (P.orient === 'auto') { const a = lay(false), b = lay(true); L = fitK(b) > fitK(a) * 1.15 ? b : a; } else L = lay(P.orient === 'h');
@@ -55,7 +55,7 @@ export function renderPrint(el) {
       w: s.w, h: s.h, title: 'Gia Phả ' + (s2.familyName || ''),
       subtitle: `${s2.placeOld || s2.place} · Thủy tổ ${String(s2.founder || '').replace(/^Ngài\s+/, '')}${P.branch ? ' · ' + P.branch : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}`,
       left: s2.cauDoiTrai, right: s2.cauDoiPhai, body: tree,
-      footer: `In ngày ${new Date().toLocaleDateString('vi-VN')} · ${state.people.size} người trong phả`,
+      footer: `${state.people.size} người trong phả · In ngày ${new Date().toLocaleDateString('vi-VN')}`,
     });
     $('#pscale').innerHTML = sheet.html;
     fit();
@@ -90,7 +90,7 @@ export async function renderQR(el, q) {
   const url = pid ? base + '#/nguoi/' + pid : base;
   const s = state.settings;
   const p = pid && F.person(pid);
-  el.innerHTML = `<div class="no-print">${pageHead('Thẻ mã QR', 'In thẻ treo ở từ đường hoặc dán trên bia: ai quét cũng mở được gia phả (bản công khai). Có thể tạo mã riêng dẫn thẳng tới hồ sơ một người.')}
+  el.innerHTML = `<div class="no-print">${pageHead('Thẻ mã QR', '')}
     <div class="card pad row" style="margin-bottom:18px">
       <label class="f" style="flex:1;min-width:240px">Mã riêng cho một người (để trống = cả gia phả)<input list="dl-people" id="qp" value="${p ? esc(pickLabel(p)) : ''}" placeholder="Gõ tên…"></label>${personDatalist()}
       <button class="btn" id="qsvg" style="align-self:end">${icon('download', 18)}Tải mã QR (SVG)</button>

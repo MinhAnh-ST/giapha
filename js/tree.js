@@ -5,7 +5,7 @@ import { esc, $, $$, icon, toast, confirmBox } from './util.js';
 import { editPerson, editSpouse } from './admin.js';
 import * as D from './decor.js';
 
-export const DIM = { cw: 150, sw: 128, gap: 6, h: 68, gx: 22, gy: 74 };
+export const DIM = { cw: 150, sw: 140, gap: 6, h: 68, gx: 22, gy: 74 };
 
 /** Tính bố cục. opts: {roots, collapsed:Set, spouses, genFrom, genTo, dim, horizontal}
  *  Dọc: đời xếp từ trên xuống. Ngang: đời xếp từ trái sang phải, vợ/chồng xếp dưới. */
@@ -137,9 +137,9 @@ export function renderTree(el, q = {}) {
   <div class="frame deco" style="background-image:${D.fretURI()}"><div class="frame-in" style="--wave:${D.waveURI('#E2C994')}">
     <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
     <div class="fd-orn" aria-hidden="true">
-      <div class="fd-c1">${D.cloud({ w: 170, opacity: 0.35 })}</div><div class="fd-c2">${D.cloud({ w: 140, opacity: 0.3 })}</div>
-      <div class="fd-dl">${D.dragon({ w: 190 })}</div><div class="fd-dr">${D.dragon({ w: 190, flip: true })}</div>
-      <div class="fd-ll">${D.lotus({ w: 96 })}</div><div class="fd-lr">${D.lotus({ w: 96 })}</div><div class="fd-wave"></div>
+      <img class="fd-c1" src="assets/img/may.webp" alt=""><img class="fd-c2" src="assets/img/may.webp" alt="">
+      <img class="fd-dl" src="assets/img/rong.webp" alt=""><img class="fd-dr" src="assets/img/rong.webp" alt="">
+      <img class="fd-ll" src="assets/img/sen.webp" alt=""><img class="fd-lr" src="assets/img/sen.webp" alt=""><div class="fd-wave"></div>
     </div>
     <div class="viewport" id="vp"><div class="stage" id="stage"></div><div class="gen-rail" id="rail"></div>
       <div class="zoom-box"><button data-a="zo" aria-label="Thu nhỏ">${icon('minus')}</button><span id="zv">100%</span><button data-a="zi" aria-label="Phóng to">${icon('plus')}</button></div>

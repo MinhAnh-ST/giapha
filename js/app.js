@@ -432,14 +432,14 @@ function xungHo(el, q) {
       <label class="f">Tôi là<input list="dl-people" id="xa" placeholder="Gõ tên…" value="${a ? esc(pickLabel(a)) : ''}"></label>
       <label class="f">Người cần gọi<input list="dl-people" id="xb" placeholder="Gõ tên…" value="${b ? esc(pickLabel(b)) : ''}"></label>
       ${personDatalist()}
-      <div class="tiny muted">Gõ vài chữ của tên rồi chọn trong danh sách gợi ý.</div>
+      
     </div>
     <div id="xres"></div>
   </div>
   <div class="card pad" style="margin-top:18px"><h3>Cách gọi bậc trên — dưới (miền Trung)</h3>
     <div class="small" style="line-height:1.9">Cha mẹ → Ông bà nội → <b>Ông bà cố</b> → <b>Ông bà sơ</b> (từ đời thứ năm trở lên gọi chung là tổ).<br>
     Con → Cháu nội → Chắt → Chít.<br>Anh/em của cha: lớn hơn cha gọi <b>Bác</b>, nhỏ hơn gọi <b>Chú</b>; chị em gái của cha gọi <b>Cô</b>. Hàng ông thường gọi theo thứ: “Ông Năm”, “Bà Sáu”.</div>
-    <div class="tiny muted" style="margin-top:8px">Mỗi làng có thể gọi khác đôi chút — kết quả chỉ để tham khảo.</div></div>`;
+    <div class="tiny muted" style="margin-top:8px"></div></div>`;
   const run = () => {
     const ia = pickId($('#xa').value), ib = pickId($('#xb').value);
     const box = $('#xres');

@@ -127,33 +127,21 @@ export function titleBanner(text, { dragons = true, cls = '' } = {}) {
     <div class="dc-ribbon"><span class="dc-tail l"></span><b>${String(text).replace(/[<>&]/g, '')}</b><span class="dc-tail r"></span></div></div>`;
 }
 
-/** Tờ phả đồ trang trí: viền hồi văn, rồng phượng các góc, lưỡng long chầu nguyệt, cuộn câu đối, sen, sóng nước.
- *  Trả về { html, area } — area là vùng trống ở giữa (px) để đặt cây. k = tỉ lệ họa tiết theo khổ giấy. */
+/** Tờ phả đồ: nền tranh (assets/img/nen-pha-do.webp, tỉ lệ khổ A) + chữ đặt lên băng tên, hai cuộn câu đối; cây ở giữa.
+ *  Trả về { html, area } — area là vùng trống ở giữa (px). */
+export const SHEET_BG = 'assets/img/nen-pha-do.webp';
 export function decoratedSheet({ w, h, title, subtitle = '', left = '', right = '', body = '', footer = '' }) {
-  const k = w / 1500;
-  const px = (v) => Math.round(v * k);
-  const fret = px(24), side = px(178), top = px(232), bottom = px(58);
-  const area = { x: side, y: top, w: w - side * 2, h: h - top - bottom - fret };
-  const sh = Math.min(px(600), h - px(330));
-  const cl = (x, y, cw, o) => `<div class="dc-l" style="left:${px(x)}px;top:${px(y)}px">${cloud({ w: px(cw), opacity: o })}</div>`;
-  const html = `<div class="dc-sheet" id="sheet" style="width:${w}px;height:${h}px;padding:${fret}px;background-image:${fretURI()};background-size:${fret}px ${fret}px">
-  <div class="dc-sheet-in" style="--wave:${waveURI('#D8BC86')};--k:${k}">
-    ${cl(330, 60, 200, 0.7)}${cl(980, 70, 170, 0.6)}${cl(180, 520, 160, 0.45)}${cl(1150, 600, 180, 0.45)}${cl(620, 880, 220, 0.35)}
-    <div class="dc-l" style="left:${px(10)}px;top:${px(14)}px">${dragon({ w: px(300) })}</div>
-    <div class="dc-l" style="right:${px(10)}px;top:${px(14)}px">${dragon({ w: px(300), flip: true })}</div>
-    <div class="dc-l" style="left:${px(170)}px;top:${px(96)}px">${phoenix({ w: px(130) })}</div>
-    <div class="dc-l" style="right:${px(170)}px;top:${px(96)}px">${phoenix({ w: px(130), flip: true })}</div>
-    <div class="dc-l" style="left:${px(16)}px;bottom:${px(30)}px">${lotus({ w: px(150) })}</div>
-    <div class="dc-l" style="right:${px(16)}px;bottom:${px(30)}px">${lotus({ w: px(150) })}</div>
-    <div class="dc-waves" style="height:${px(70)}px;background-size:${px(40)}px ${px(20)}px"></div>
-    <div class="dc-l dc-head" style="left:0;right:0;top:${px(6)}px;--dc-tfs:${px(40)}px">
-      ${titleBanner(title).replace(/width="260"/g, `width="${px(250)}"`).replace(/width="54"/g, `width="${px(54)}"`)}
-      <div class="dc-sub" style="font-size:${px(16)}px">${String(subtitle).replace(/[<>&]/g, '')}</div>
-    </div>
-    <div class="dc-l" style="left:${px(52)}px;top:${(h - fret * 2 - sh) / 2}px;--dc-fs:${px(34)}px">${scroll(left, { h: sh, w: px(96) })}</div>
-    <div class="dc-l" style="right:${px(52)}px;top:${(h - fret * 2 - sh) / 2}px;--dc-fs:${px(34)}px">${scroll(right, { h: sh, w: px(96) })}</div>
-    <div class="dc-body" style="left:${area.x - fret}px;top:${area.y - fret}px;width:${area.w}px;height:${area.h}px">${body}</div>
-    <div class="dc-foot" style="bottom:${px(12)}px;font-size:${px(13)}px">${String(footer).replace(/[<>&]/g, '')}</div>
-  </div></div>`;
+  const X = (f) => Math.round(f * w), Y = (f) => Math.round(f * h);
+  const area = { x: X(0.18), y: Y(0.37), w: X(0.64), h: Y(0.485) };
+  const clean = (s) => String(s || '').replace(/[<>&]/g, '');
+  const words = (t) => clean(t).split(/\s+/).filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  const cd = (t, l) => `<div class="ps-cd" style="left:${X(l)}px;top:${Y(0.355)}px;width:${X(0.08)}px;height:${Y(0.37)}px;font-size:${Math.round(w * 0.0215)}px">${words(t)}</div>`;
+  const html = `<div class="dc-sheet ps-img" id="sheet" style="width:${w}px;height:${h}px">
+    <img class="ps-bg" src="${SHEET_BG}" alt="" crossorigin="anonymous">
+    <div class="ps-ttl" style="left:${X(0.36)}px;top:${Y(0.205)}px;width:${X(0.28)}px;height:${Y(0.08)}px;font-size:${Math.round(w * 0.03)}px">${clean(title)}</div>
+    ${cd(left, 0.075)}${cd(right, 0.84)}
+    <div class="ps-sub" style="top:${Y(0.338)}px;font-size:${Math.round(w * 0.0098)}px">${clean(subtitle)}${footer ? ' · ' + clean(footer) : ''}</div>
+    <div class="dc-body" style="left:${area.x}px;top:${area.y}px;width:${area.w}px;height:${area.h}px">${body}</div>
+  </div>`;
   return { html, area };
 }

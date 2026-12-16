@@ -291,7 +291,7 @@ export async function renderChapMa(el) {
   gs.forEach((g) => (areas[g.area || 'Khu khác'] ||= []).push(g));
   const missing = [...state.people.values()].filter((p) => !p.alive && !gs.some((g) => (g.personIds || []).includes(p.id)));
   const pct = gs.length ? Math.round((done.size / gs.length) * 100) : 0;
-  el.innerHTML = '<div id="cm">' + pageHead('Chạp mả · tảo mộ', `Danh sách mộ theo xứ đồng. Ai dọn xong mộ nào thì đánh dấu để cả nhà biết, không sót mộ nào.`) + `
+  el.innerHTML = '<div id="cm">' + pageHead('Chạp mả · tảo mộ', ``) + `
   <div class="hero" style="padding:22px 26px;margin-bottom:18px"><div class="eyebrow">Mùa Chạp mả năm ${esc(season.split('-')[1])}</div>
     <h1 style="font-size:40px">Đã viếng ${done.size} / ${gs.length} mộ</h1>
     <div class="progress" style="margin-top:12px;background:rgba(0,0,0,.25)"><i style="width:${pct}%"></i></div>
