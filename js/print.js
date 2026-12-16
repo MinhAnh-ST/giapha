@@ -90,7 +90,7 @@ export async function renderQR(el, q) {
   const url = pid ? base + '#/nguoi/' + pid : base;
   const s = state.settings;
   const p = pid && F.person(pid);
-  el.innerHTML = `<div class="no-print">${pageHead('Thẻ mã QR', '')}
+  el.innerHTML = `<div class="no-print">${pageHead('Thẻ mã QR', 'In thẻ treo ở từ đường hoặc dán trên bia: ai quét cũng mở được gia phả (bản công khai). Có thể tạo mã riêng dẫn thẳng tới hồ sơ một người.')}
     <div class="card pad row" style="margin-bottom:18px">
       <label class="f" style="flex:1;min-width:240px">Mã riêng cho một người (để trống = cả gia phả)<input list="dl-people" id="qp" value="${p ? esc(pickLabel(p)) : ''}" placeholder="Gõ tên…"></label>${personDatalist()}
       <button class="btn" id="qsvg" style="align-self:end">${icon('download', 18)}Tải mã QR (SVG)</button>
