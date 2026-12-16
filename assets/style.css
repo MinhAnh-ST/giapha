@@ -205,6 +205,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .pc{position:relative;width:150px;height:68px;border-radius:9px;background:var(--nam-bg);border:1px solid #B9CADB;display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;user-select:none;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .pc.nu{background:var(--nu-bg);border-color:#E0BCCB}
 .pc.sp{width:128px;background:#FFFBF2;border:1px dashed #CDB38A}
+.pc.sp:hover{border-style:solid;border-color:var(--gold)}
 .pc.root{background:linear-gradient(#A3261F,#861815);border-color:#6E1212;color:#FFF0D2}
 .pc.root .meta{color:#F3D4B0}
 .pc.sel{outline:3px solid var(--red);outline-offset:2px}
@@ -255,6 +256,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .pill .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;background:var(--nam)}
 .pill.nu .av{background:var(--nu)}
 .bio{white-space:pre-wrap;line-height:1.7}
+.sp-link{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:10px;color:var(--ink);border-bottom:1px dashed var(--line)}
+.sp-link:hover{background:var(--paper-3);text-decoration:none}
+.sp-link .ic{color:var(--gold-ink)}
+.sp-av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:#B49A73;color:#fff;font-weight:700;overflow:hidden}
+.sp-av img{width:100%;height:100%;object-fit:cover}
 .timeline{border-left:2px solid var(--gold-2);margin-left:6px;padding-left:16px;display:flex;flex-direction:column;gap:12px}
 .tl{position:relative;display:flex;flex-direction:column;font-size:14.5px}
 .tl::before{content:"";position:absolute;left:-23px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--card)}
@@ -329,6 +335,7 @@ body.form-only .content{padding-bottom:40px}
 .kb-sec{margin-top:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .kb-sp{width:100%;background:#FFFDF7;border:1px dashed #D7C39B;border-radius:10px;padding:10px 12px}
 .kb-kids{margin:0 0 0 18px;padding:0 10px 10px 12px;border-left:2px solid var(--gold-2)}
+.kb-death{margin-top:8px;padding:10px 12px;background:#FFFDF7;border:1px dashed #D7C39B;border-radius:10px}
 .kb-addkid{margin-top:10px;white-space:normal;height:auto;min-height:36px;text-align:left}
 .kb-more{margin-top:6px;white-space:normal;height:auto;min-height:36px;text-align:left;justify-content:flex-start}
 .kb-wrap{overflow-x:clip}

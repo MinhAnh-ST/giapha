@@ -4,7 +4,7 @@ import * as F from './family.js';
 import { nextOccurrence, todayLunar, lunarMonthName, canChiYear } from './lunar.js';
 import { renderTree } from './tree.js';
 import { renderGraveMap, renderGrave, renderGravePin, renderChapMa } from './graves.js';
-import { renderAdmin, editPerson } from './admin.js';
+import { renderAdmin, editPerson, editSpouse } from './admin.js';
 import { renderKhaiBao } from './form.js';
 import { renderPrint, renderQR } from './print.js';
 
@@ -14,6 +14,7 @@ const routes = [
   [/^\/pha-do$/, (el, q) => renderTree(el, q), 'tree', true],
   [/^\/thanh-vien$/, membersList, 'members'],
   [/^\/nguoi\/([\w-]+)$/, profile, 'members'],
+  [/^\/phoi-ngau\/([\w-]+)\/([\w-]+)$/, spouseProfile, 'members'],
   [/^\/lich-gio$/, memorials, 'cal'],
   [/^\/xung-ho$/, xungHo, 'xungho'],
   [/^\/pha-ky$/, phaKy, 'phaky'],
@@ -117,8 +118,12 @@ function shell() {
   const q = $('#q'), pop = $('#qpop');
   q.addEventListener('input', () => {
     const res = F.search(q.value, 12);
+    const fq = F.fold(q.value).trim();
+    const sp = [];
+    if (fq) for (const p of state.people.values()) (p.spouses || []).forEach((s, i) => { if (sp.length < 6 && F.fold(s.name).includes(fq)) sp.push({ p, s, i }); });
     pop.classList.toggle('hidden', !q.value.trim());
-    pop.innerHTML = res.length ? res.map((p) => `<a href="#/nguoi/${p.id}"><span><b>${esc(F.displayName(p))}</b>${p.commonName ? ` <span class="muted small">(${esc(p.commonName)})</span>` : ''}</span><span class="tiny muted">${F.genLabel(F.genOf(p.id))}</span></a>`).join('')
+    pop.innerHTML = res.length || sp.length ? res.map((p) => `<a href="#/nguoi/${p.id}"><span><b>${esc(F.displayName(p))}</b>${p.commonName ? ` <span class="muted small">(${esc(p.commonName)})</span>` : ''}</span><span class="tiny muted">${F.genLabel(F.genOf(p.id))}</span></a>`).join('')
+      + sp.map(({ p, s, i }) => `<a href="${F.spouseUrl(p, s, i)}"><span><b>${esc(s.name)}</b> <span class="muted small">${s.role === 'Chồng' ? 'rể' : 'dâu'}, ${esc(s.role === 'Chồng' ? 'chồng' : 'vợ')} ${esc(p.name)}</span></span><span class="tiny muted">${F.genLabel(F.genOf(p.id))}</span></a>`).join('')
       : `<div class="empty small" style="padding:16px">Không thấy ai tên như vậy</div>`;
   });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') pop.querySelector('a')?.click(); if (e.key === 'Escape') { q.value = ''; pop.classList.add('hidden'); } });
@@ -171,7 +176,7 @@ function upcoming(limit = 6) {
 }
 const memoRow = (m) => `<div class="memo">
   <div class="day"><b>${m.ld}</b><span>${m.lm === 1 ? 'th. Giêng' : m.lm === 12 ? 'th. Chạp' : 'tháng ' + m.lm}</span></div>
-  <div class="t">${m.personId ? `<a href="#/nguoi/${m.personId}" style="color:inherit"><b>${esc(m.title)}</b></a>` : `<b>${esc(m.title)}</b>`}<div class="small muted">${esc(m.sub)}</div></div>
+  <div class="t">${m.personId ? `<a href="${m.href || '#/nguoi/' + m.personId}" style="color:inherit"><b>${esc(m.title)}</b></a>` : `<b>${esc(m.title)}</b>`}<div class="small muted">${esc(m.sub)}</div></div>
   <div class="when"><b>${m.next.days === 0 ? 'Hôm nay' : m.next.days === 1 ? 'Ngày mai' : 'Còn ' + m.next.days + ' ngày'}</b>${WEEKDAY[m.next.date.getDay()]}, ${fmtDate(m.next.date)}</div>
 </div>`;
 
@@ -309,7 +314,10 @@ function profile(el, q, id) {
         </div>
         ${!can.member() && p.alive ? '<div class="note small" style="margin-top:12px">Thông tin liên lạc chỉ hiện với thành viên đã đăng nhập.</div>' : ''}
       </div>
-      ${p.spouses?.length ? `<div class="card pad"><h3>Phối ngẫu</h3><div class="stack" style="gap:8px">${p.spouses.map((s) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div><b>${esc(s.role || '')}:</b> ${esc(s.name)}${s.birthYear ? ` <span class="muted small">sinh ${esc(s.birthYear)}</span>` : ''}${s.origin ? ` <span class="muted small">— quê ${esc(s.origin)}</span>` : ''}</div><div class="small muted">${s.alive ? 'Còn sống' : (s.death?.ld ? 'Kỵ nhật ' + esc(F.lunarText(s.death)) : 'Đã mất')}</div></div>`).join('')}</div></div>` : ''}
+      ${p.spouses?.length ? `<div class="card pad"><h3>Phối ngẫu</h3><div class="stack" style="gap:6px">${p.spouses.map((s, i) => `<a class="sp-link" href="${F.spouseUrl(p, s, i)}">
+        <span class="sp-av">${s.photo ? `<img src="${esc(s.photo)}" alt="">` : esc((s.name || '?').split(' ').pop().charAt(0))}</span>
+        <span style="flex:1;min-width:0"><b>${esc(s.role || '')}:</b> ${esc(s.name)}${s.birthYear ? ` <span class="muted small">sinh ${esc(s.birthYear)}</span>` : ''}${s.origin ? ` <span class="muted small">— quê ${esc(s.origin)}</span>` : ''}${s.job ? `<span class="small muted" style="display:block">${esc(s.job)}</span>` : ''}</span>
+        <span class="small muted" style="text-align:right">${s.alive !== false ? 'Còn sống' : (s.death?.ld ? 'Giỗ ' + esc(F.lunarText(s.death)) : 'Đã mất')}</span>${icon('next', 18)}</a>`).join('')}</div></div>` : ''}
       ${children.length && F.showsDescendants(p) ? `<div class="card pad"><h3>Con (${F.genLabel(F.genOf(p.id) + 1)})</h3>${byMother}</div>` : ''}
       ${children.length && !F.showsDescendants(p) ? `<div class="card pad"><h3>Con</h3><div class="pills">${children.map(pill).join('')}</div><div class="tiny muted" style="margin-top:8px">Con của con gái (bên ngoại) — hiện vì đã được ghi vào phả.</div></div>` : ''}
       ${siblings.length ? `<div class="card pad"><h3>Anh chị em ruột</h3><div class="pills">${siblings.map(pill).join('')}</div></div>` : ''}
@@ -330,6 +338,56 @@ function profile(el, q, id) {
       closeModal(); toast('Đã gửi đề xuất');
     };
   });
+}
+
+// ---------------- Hồ sơ dâu / rể ----------------
+function spouseProfile(el, q, pid, key) {
+  const p = F.person(pid);
+  const f = p && F.findSpouse(p, key);
+  if (!f) { el.innerHTML = '<div class="empty">Không tìm thấy. <a href="#/thanh-vien">Xem danh sách</a></div>'; return; }
+  const { s, i } = f;
+  const husband = s.role === 'Chồng';
+  const rel = husband ? 'Rể' : 'Dâu';
+  const kids = F.kids(p.id).filter((c) => (p.spouses.length > 1 ? (c.otherParentIdx || 0) === i : true));
+  const pv = (state.priv[p.id]?.spouses || {})[s.sid] || {};
+  const nx = s.alive === false && s.death?.ld ? nextOccurrence(+s.death.ld, +s.death.lm) : null;
+  const kv = (k, v) => (v ? `<div>${k}</div><div>${v}</div>` : '');
+  const pill = (c) => `<a class="pill ${c.gender === 'nu' ? 'nu' : ''}" href="#/nguoi/${c.id}">${av(c)}${esc(c.name)}</a>`;
+  el.innerHTML = `
+  <div class="row" style="margin-bottom:12px"><a class="btn sm ghost" href="javascript:history.back()">${icon('back', 18)}Quay lại</a></div>
+  <div class="profile">
+    <div class="stack">
+      <div class="portrait">${s.photo ? `<img src="${esc(s.photo)}" alt="Ảnh ${esc(s.name)}">` : esc((s.name || '?').split(' ').pop().charAt(0))}</div>
+      <a class="btn" href="#/nguoi/${p.id}">${icon('users', 18)}Hồ sơ ${husband ? 'vợ' : 'chồng'}: ${esc(p.name)}</a>
+      <a class="btn" href="#/pha-do?focus=${p.id}">${icon('tree', 18)}Xem trên phả đồ</a>
+      ${can.edit() ? `<button class="btn primary" id="eds">${icon('edit', 18)}Sửa hồ sơ ${rel.toLowerCase()}</button>` : ''}
+    </div>
+    <div class="stack">
+      <div class="card pad">
+        <div class="eyebrow">${rel} · ${esc(s.role || '')} của ${esc(F.displayName(p))} · ${F.genLabel(F.genOf(p.id))}</div>
+        <h1 style="font-size:30px;margin:6px 0 4px;color:var(--red)">${esc(s.alive === false ? (husband ? 'Ông ' : 'Bà ') + s.name : s.name)}</h1>
+        ${s.job || s.title ? `<div style="font-size:15px;color:var(--ink-2);margin-bottom:8px">${esc([s.title, s.job].filter(Boolean).join(' · '))}</div>` : ''}
+        <div class="row">${s.alive !== false ? '<span class="tag ok">Còn sống</span>' : '<span class="tag">Đã mất</span>'}<span class="tag ${husband ? 'blue' : 'pink'}">${rel}</span></div>
+        <div class="kv" style="margin-top:14px">
+          ${kv('Tên thường gọi', esc(s.commonName))}
+          ${kv('Năm sinh', s.birthYear ? esc(`Năm ${canChiYear(+s.birthYear)} (${s.birthYear})`) : '')}
+          ${kv('Quê / họ gốc', esc(s.origin))}
+          ${kv('Cha mẹ ruột', esc(s.parents))}
+          ${kv('Ngày mất', s.alive === false ? esc(F.deathText(s)) : '')}
+          ${kv('Ngày giỗ (âm lịch)', s.alive === false && s.death?.ld ? `${esc(F.lunarText(s.death))}${nx ? `<div class="tiny muted">Lần tới: ${WEEKDAY[nx.date.getDay()]}, ${fmtDate(nx.date)} — còn ${nx.days} ngày</div>` : ''}` : '')}
+          ${kv('Ghi chú', esc(s.deathNote))}
+          ${can.member() ? kv('Điện thoại', pv.phone ? `<a href="tel:${esc(pv.phone)}">${esc(pv.phone)}</a>` : '') + kv('Địa chỉ', esc(pv.address)) : ''}
+        </div>
+      </div>
+      ${kids.length ? `<div class="card pad"><h3>Các con</h3><div class="pills">${kids.map(pill).join('')}</div></div>` : ''}
+      ${s.education || s.career?.length ? `<div class="card pad"><h3>Sự nghiệp</h3><div class="kv">${kv('Học vấn', esc(s.education))}</div>
+        ${s.career?.length ? `<div class="eyebrow" style="margin:14px 0 8px">Quá trình công tác</div><div class="timeline">${s.career.map((c) => `<div class="tl"><b>${esc(F.careerSpan(c))}</b><span>${esc(c.text)}</span></div>`).join('')}</div>` : ''}</div>` : ''}
+      ${s.honors ? `<div class="card pad"><h3>Công trạng · khen thưởng</h3><div class="bio">${esc(s.honors)}</div></div>` : ''}
+      ${s.bio ? `<div class="card pad"><h3>Tiểu sử</h3><div class="bio">${esc(s.bio)}</div></div>` : ''}
+      ${!s.job && !s.bio && !s.parents && can.edit() ? `<div class="note small">Chưa có thông tin chi tiết. Bấm <b>Sửa hồ sơ ${rel.toLowerCase()}</b> để thêm cha mẹ ruột, nghề nghiệp, ngày mất, ảnh, tiểu sử…</div>` : ''}
+    </div>
+  </div>`;
+  $('#eds') && ($('#eds').onclick = () => editSpouse(p, key));
 }
 
 // ---------------- Lịch giỗ ----------------

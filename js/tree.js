@@ -2,7 +2,7 @@
 import { state, can, deletePerson, log } from './store.js';
 import * as F from './family.js';
 import { esc, $, $$, icon, toast, confirmBox } from './util.js';
-import { editPerson } from './admin.js';
+import { editPerson, editSpouse } from './admin.js';
 
 export const DIM = { cw: 150, sw: 128, gap: 6, h: 68, gx: 22, gy: 74 };
 
@@ -84,12 +84,12 @@ export function cardHTML(p, opts = {}) {
     <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="meta">${esc(meta)}</div></div>
     ${!p.alive && !root ? '<span class="dead" title="Đã mất"></span>' : ''}</div>`;
 }
-const spouseHTML = (s, sw, h, compact, line) => `<div class="pc sp ${compact ? 'compact' : ''} ${line ? 'line' : ''}" style="width:${sw}px;height:${h}px" title="${esc(s.role)}: ${esc(s.name)}">${compact ? '' : `<div class="av">${esc((s.name || '?').split(' ').pop().charAt(0))}</div>`}<div style="min-width:0"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.role || '')}</div></div></div>`;
+const spouseHTML = (s, sw, h, compact, line, pid, i) => `<div class="pc sp ${compact ? 'compact' : ''} ${line ? 'line' : ''}" data-sp="${pid}|${F.spouseKey(s, i)}" style="width:${sw}px;height:${h}px" title="${esc(s.role)}: ${esc(s.name)}">${compact ? '' : `<div class="av">${esc((s.name || '?').split(' ').pop().charAt(0))}</div>`}<div style="min-width:0"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.role || '')}</div></div></div>`;
 
 export function stageHTML(L, opts = {}) {
   const { d } = L;
   return `<svg class="links" width="${L.width}" height="${L.height}">${L.links.map((l) => `<path d="${l.d}" class="${l.ngoai ? 'ngoai' : ''}${l.phuthe ? ' phuthe' : ''}"/>`).join('')}</svg>` +
-    L.units.map((u) => `<div class="unit" style="left:${u.x}px;top:${u.y}px">${cardHTML(u.p, { cw: d.cw, h: d.h, ...opts })}${opts.spouses ? (u.p.spouses || []).map((s) => spouseHTML(s, d.sw, d.h, opts.compact, opts.line)).join('') : ''}</div>` +
+    L.units.map((u) => `<div class="unit" style="left:${u.x}px;top:${u.y}px">${cardHTML(u.p, { cw: d.cw, h: d.h, ...opts })}${opts.spouses ? (u.p.spouses || []).map((s, si) => spouseHTML(s, d.sw, d.h, opts.compact, opts.line, u.p.id, si)).join('') : ''}</div>` +
       (opts.toggles && u.hasKids ? `<button class="toggle" data-tg="${u.p.id}" style="${L.H ? `left:${u.x + d.cw + (opts.spouses ? (u.p.spouses?.length || 0) * (d.sw + d.gap) : 0) - 4}px;top:${u.pc - 11}px` : `left:${u.pc - 13}px;top:${u.y + d.h - 2}px`}" aria-label="${u.collapsed ? 'Mở nhánh' : 'Thu gọn nhánh'}">${u.collapsed ? '+' + countDesc(u.p.id) : '−'}</button>` : '')).join('');
 }
 function countDesc(id) { let n = 0; const w = (i) => F.kids(i).forEach((k) => { n++; w(k); }); w(id); return n; }
@@ -213,6 +213,8 @@ export function renderTree(el, q = {}) {
     const e = { target: tgt };
     const tg = e.target.closest('[data-tg]');
     if (tg) { const id = tg.dataset.tg; T.collapsed.has(id) ? T.collapsed.delete(id) : T.collapsed.add(id); draw(); return; }
+    const spc = e.target.closest('.pc[data-sp]');
+    if (spc) { $$('.pc.sel', stage).forEach((x) => x.classList.remove('sel')); spc.classList.add('sel'); const [pid, key] = spc.dataset.sp.split('|'); showSpouse(pid, key); return; }
     const pc = e.target.closest('.pc[data-id]');
     if (pc) { T.sel = pc.dataset.id; $$('.pc.sel', stage).forEach((x) => x.classList.remove('sel')); pc.classList.add('sel'); showDrawer(T.sel); return; }
     if (!e.target.closest('.drawer')) { T.sel = null; $$('.pc.sel', stage).forEach((x) => x.classList.remove('sel')); $('#drawer', el).innerHTML = ''; }
@@ -231,6 +233,24 @@ export function renderTree(el, q = {}) {
   });
   $('.zoom-box', el).addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'zi') zoomAt(1.25); if (a === 'zo') zoomAt(0.8); });
   $('#t-sp', el).onchange = (e) => { T.spouses = e.target.checked; draw(); };
+
+  function showSpouse(pid, key) {
+    const p = F.person(pid); const f = p && F.findSpouse(p, key); if (!f) return;
+    const { s } = f; const rel = s.role === 'Chồng' ? 'Rể' : 'Dâu';
+    const dl = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
+    $('#drawer', el).innerHTML = `<div class="drawer" role="dialog" aria-label="Thông tin ${esc(s.name)}">
+      <div class="dh"><div class="av" style="background:#B49A73;color:#fff;display:grid;place-items:center;font-weight:700;overflow:hidden">${s.photo ? `<img src="${esc(s.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc((s.name || '?').split(' ').pop().charAt(0))}</div>
+        <div style="flex:1;min-width:0"><div style="font-family:var(--serif);font-weight:700;font-size:17px">${esc(s.name)}</div><div class="tiny muted">${rel} · ${esc(s.role || '')} của ${esc(p.name)}</div></div>
+        <button class="icon-btn" data-d="close" aria-label="Đóng">${icon('x')}</button></div>
+      <dl>${dl('Năm sinh', esc(s.birthYear || ''))}${dl('Quê', esc(s.origin))}${dl('Cha mẹ ruột', esc(s.parents))}${dl('Nghề nghiệp', esc(s.job))}${dl('Ngày mất', s.alive === false ? esc(F.deathText(s)) : '')}${dl('Ngày giỗ', s.alive === false && s.death?.ld ? esc(F.lunarText(s.death)) + ' âm lịch' : '')}</dl>
+      <div class="acts"><a class="btn sm" href="#/phoi-ngau/${p.id}/${key}">${icon('info', 16)}Xem hồ sơ đầy đủ</a>
+        ${can.edit() ? `<button class="btn sm" data-d="eds">${icon('edit', 16)}Sửa hồ sơ ${rel.toLowerCase()}</button>` : ''}</div></div>`;
+    $('#drawer', el).onclick = (e) => {
+      const a = e.target.closest('[data-d]')?.dataset.d;
+      if (a === 'close') $('#drawer', el).innerHTML = '';
+      if (a === 'eds') editSpouse(p, key);
+    };
+  }
 
   function showDrawer(id) {
     const p = F.person(id); if (!p) return;

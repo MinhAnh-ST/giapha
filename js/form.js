@@ -5,7 +5,7 @@ import * as F from './family.js';
 import { esc, $, icon, toast, confirmBox } from './util.js';
 import { canChiYear } from './lunar.js';
 
-const FIELDS = ['name', 'gender', 'birthYear', 'alive', 'deathLd', 'deathLm', 'job', 'title', 'education', 'careerText', 'honors', 'phone', 'address', 'note', 'commonName'];
+const FIELDS = ['name', 'gender', 'birthYear', 'alive', 'deathDate', 'deathLd', 'deathLm', 'job', 'title', 'education', 'careerText', 'honors', 'phone', 'address', 'note', 'commonName'];
 let seq = 0;
 const nk = () => 'k' + (++seq);
 
@@ -13,13 +13,13 @@ const nk = () => 'k' + (++seq);
 function fromPerson(p) {
   return {
     key: nk(), id: p.id, name: p.name, commonName: p.commonName || '', gender: p.gender, birthYear: p.birthYear || '', alive: p.alive !== false,
-    deathLd: p.death?.ld || '', deathLm: p.death?.lm || '', job: p.job || '', title: p.title || '', education: p.education || '',
+    deathDate: p.death?.date || '', deathLd: p.death?.ld || '', deathLm: p.death?.lm || '', job: p.job || '', title: p.title || '', education: p.education || '',
     careerText: F.careerText(p.career), honors: p.honors || '', phone: '', address: '', note: '',
-    spouses: (p.spouses || []).map((s) => ({ role: s.role || '', name: s.name || '', origin: s.origin || '', birthYear: s.birthYear || '', alive: s.alive !== false })),
+    spouses: (p.spouses || []).map((s) => ({ sid: s.sid || '', role: s.role || '', name: s.name || '', origin: s.origin || '', birthYear: s.birthYear || '', job: s.job || '', alive: s.alive !== false, deathDate: s.death?.date || '', deathLd: s.death?.ld || '', deathLm: s.death?.lm || '' })),
     children: F.kids(p.id).map(fromPerson), open: false,
   };
 }
-const blank = (gender = 'nam') => ({ key: nk(), id: null, name: '', commonName: '', gender, birthYear: '', alive: true, deathLd: '', deathLm: '', job: '', title: '', education: '', careerText: '', honors: '', phone: '', address: '', note: '', spouses: [], children: [], open: true, more: false });
+const blank = (gender = 'nam') => ({ key: nk(), id: null, name: '', commonName: '', gender, birthYear: '', alive: true, deathDate: '', deathLd: '', deathLm: '', job: '', title: '', education: '', careerText: '', honors: '', phone: '', address: '', note: '', spouses: [], children: [], open: true, more: false });
 
 function walk(n, fn, parent = null) { fn(n, parent); n.children.forEach((c) => walk(c, fn, n)); }
 const count = (root) => { let p = 0, s = 0, nw = 0; walk(root, (n) => { p++; s += n.spouses.filter((x) => x.name).length; if (!n.id && n.name) nw++; }); return { p, s, nw }; };
@@ -64,7 +64,11 @@ export async function renderKhaiBao(el, q, token) {
         <label class="f">Quê / họ gốc<input data-sp="${n.key}|${i}|origin" value="${esc(s.origin)}"></label>
         <label class="f">Năm sinh<input data-sp="${n.key}|${i}|birthYear" value="${esc(s.birthYear)}" inputmode="numeric"></label>
         <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-sp="${n.key}|${i}|alive" ${s.alive !== false ? 'checked' : ''}>Còn sống</label>
-      </div></div>`;
+      </div>
+      <div class="grid2" style="margin-top:8px"><label class="f">Nghề nghiệp<input data-sp="${n.key}|${i}|job" value="${esc(s.job || '')}"></label>
+        ${s.alive === false ? `<label class="f">Ngày mất (dương lịch)<input type="date" data-sp="${n.key}|${i}|deathDate" value="${esc(s.deathDate || '')}"><small class="gio-hint" style="color:var(--ok)">${esc(F.gioHint(s.deathDate))}</small></label>` : ''}</div>
+      ${s.alive === false ? `<div class="grid2" style="margin-top:6px"><label class="f">hoặc ngày giỗ âm<input data-sp="${n.key}|${i}|deathLd" value="${esc(s.deathLd || '')}" inputmode="numeric"></label><label class="f">tháng giỗ âm<input data-sp="${n.key}|${i}|deathLm" value="${esc(s.deathLm || '')}" inputmode="numeric"></label></div>` : ''}
+    </div>`;
   };
 
   const nodeHTML = (n, par, depth) => {
@@ -89,7 +93,11 @@ export async function renderKhaiBao(el, q, token) {
           <label class="f">Năm sinh<input data-k="${k}|birthYear" value="${v('birthYear')}" inputmode="numeric"><small>${n.birthYear > 1000 ? 'Năm ' + canChiYear(+n.birthYear) : ''}</small></label>
           <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-k="${k}|alive" ${n.alive ? 'checked' : ''}>Còn sống</label>
         </div>
-        ${!n.alive ? `<div class="grid2" style="margin-top:6px"><label class="f">Ngày giỗ (âm lịch)<input data-k="${k}|deathLd" value="${v('deathLd')}" inputmode="numeric"></label><label class="f">Tháng giỗ (âm lịch)<input data-k="${k}|deathLm" value="${v('deathLm')}" inputmode="numeric"></label></div>` : ''}
+        ${!n.alive ? `<div class="kb-death">
+          <label class="f">Ngày mất (dương lịch)<input type="date" data-k="${k}|deathDate" value="${v('deathDate')}"><small class="gio-hint" style="color:var(--ok);font-weight:600">${esc(F.gioHint(n.deathDate))}</small></label>
+          <div class="tiny muted" style="margin:8px 0 4px">Không nhớ ngày dương? Ghi thẳng ngày giỗ âm lịch:</div>
+          <div class="grid2"><label class="f">Ngày giỗ (âm)<input data-k="${k}|deathLd" value="${v('deathLd')}" inputmode="numeric"></label><label class="f">Tháng giỗ (âm)<input data-k="${k}|deathLm" value="${v('deathLm')}" inputmode="numeric"></label></div>
+        </div>` : ''}
         <div class="grid2" style="margin-top:10px">
           <label class="f">Nghề nghiệp<input data-k="${k}|job" value="${v('job')}"></label>
           <label class="f">Điện thoại / Zalo <small>(chỉ người trong họ thấy)</small><input data-k="${k}|phone" value="${v('phone')}" inputmode="tel"></label>
@@ -138,6 +146,15 @@ export async function renderKhaiBao(el, q, token) {
   draw();
 
   const form = $('#kb', el);
+  // Gõ ngày mất dương lịch → hiện và tự điền ngày giỗ âm lịch
+  const gioFill = (t, obj) => {
+    const x = F.deathFromDate(t.value);
+    const h = t.closest('label').querySelector('.gio-hint'); if (h) h.textContent = F.gioHint(t.value);
+    if (!x) return;
+    obj.deathLd = x.ld; obj.deathLm = x.lm;
+    const box = t.closest('.kb-death, .kb-sp');
+    box?.querySelectorAll('input').forEach((inp) => { const name = (inp.dataset.k || inp.dataset.sp || '').split('|').pop(); if (name === 'deathLd') inp.value = x.ld; if (name === 'deathLm') inp.value = x.lm; });
+  };
   form.addEventListener('input', (e) => {
     const t = e.target;
     if (t.dataset.k) {
@@ -148,11 +165,14 @@ export async function renderKhaiBao(el, q, token) {
         const ak = el.querySelector(`[data-act="addkid|${key}"]`); if (ak) ak.lastChild.textContent = 'Thêm con của ' + (t.value || 'người này');
         const c = count(root); $('#kb-count', el).textContent = `${c.p} người · ${c.s} dâu/rể · ${c.nw} người mới`;
       }
+      if (f === 'deathDate') gioFill(t, n);
       if (['alive', 'gender'].includes(f)) draw();
       save();
     } else if (t.dataset.sp) {
       const [key, i, f] = t.dataset.sp.split('|'); const n = idx.get(key)?.n; if (!n) return;
       n.spouses[+i][f] = t.type === 'checkbox' ? t.checked : t.value; save();
+      if (f === 'deathDate') gioFill(t, n.spouses[+i]);
+      if (f === 'alive') draw();
       if (f === 'name') { const c = count(root); $('#kb-count', el).textContent = `${c.p} người · ${c.s} dâu/rể · ${c.nw} người mới`; }
     }
   });

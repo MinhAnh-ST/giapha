@@ -1,6 +1,6 @@
 // Tính toán phả hệ: đời, phái, con cái, xưng hô
 import { state } from './store.js';
-import { canChiYear, lunarMonthName } from './lunar.js';
+import { canChiYear, lunarMonthName, solarToLunar } from './lunar.js';
 
 export const THU = { 1: 'Cả', 2: 'Hai', 3: 'Ba', 4: 'Tư', 5: 'Năm', 6: 'Sáu', 7: 'Bảy', 8: 'Tám', 9: 'Chín', 10: 'Mười', 11: 'Mười Một', 12: 'Mười Hai', 13: 'Mười Ba', 14: 'Mười Bốn' };
 export const thuName = (n) => THU[n] || (n ? String(n) : '');
@@ -57,13 +57,46 @@ export function birthText(p) {
   if (p.birthYear) return `Năm ${canChiYear(+p.birthYear)} (${p.birthYear})`;
   return p.birthLunar ? 'Năm ' + p.birthLunar : '';
 }
+/** Ngày mất dương lịch (yyyy-mm-dd hoặc dd/mm/yyyy) → ngày giỗ âm lịch tự tính */
+export function parseSolar(s) {
+  s = String(s || '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (m) return { y: +m[3], m: +m[2], d: +m[1] };
+  return null;
+}
+export function deathFromDate(s, base = {}) {
+  const d = parseSolar(s);
+  if (!d || d.m < 1 || d.m > 12 || d.d < 1 || d.d > 31) return null;
+  const l = solarToLunar(d.d, d.m, d.y);
+  const iso = `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+  return { ...base, date: iso, ld: l.d, lm: l.m, lunarYear: l.y, leap: l.leap || 0, ly: d.y };
+}
+export const fmtISO = (iso) => { const d = parseSolar(iso); return d ? `${String(d.d).padStart(2, '0')}/${String(d.m).padStart(2, '0')}/${d.y}` : ''; };
+/** Câu mô tả ngày giỗ tính từ ngày mất, để hiện ngay dưới ô nhập */
+export function gioHint(s) {
+  const x = deathFromDate(s);
+  if (!x) return '';
+  return `Âm lịch: ngày ${x.ld} tháng ${lunarMonthName(x.lm)}${x.leap ? ' (nhuận)' : ''} năm ${canChiYear(x.lunarYear)} → giỗ hằng năm ngày ${x.ld} tháng ${lunarMonthName(x.lm)} âm lịch`;
+}
 export function deathText(p) {
-  if (p.alive) return '';
+  if (p.alive !== false) return '';
   const d = p.death || {};
+  if (d.date) {
+    return `${fmtISO(d.date)} (dương lịch), tức ngày ${d.ld} tháng ${lunarMonthName(d.lm)}${d.leap ? ' nhuận' : ''}${d.lunarYear ? ' năm ' + canChiYear(+d.lunarYear) : ''}`;
+  }
   let s = d.ld && d.lm ? `${d.ld} tháng ${lunarMonthName(d.lm)}` : '';
   if (d.ly) s += ` năm ${canChiYear(+d.ly)} (${d.ly})`;
   return s || 'Đã mất';
 }
+/** Mã ổn định cho từng vợ/chồng (để mở hồ sơ riêng) */
+export const spouseKey = (s, i) => s?.sid || 'i' + i;
+export function findSpouse(p, key) {
+  const i = (p?.spouses || []).findIndex((s, j) => spouseKey(s, j) === key);
+  return i < 0 ? null : { s: p.spouses[i], i };
+}
+export const spouseUrl = (p, s, i) => `#/phoi-ngau/${p.id}/${spouseKey(s, i)}`;
 
 /** Các ngày giỗ: người trong họ + phối ngẫu đã mất */
 export function allMemorials() {
@@ -71,7 +104,7 @@ export function allMemorials() {
   for (const p of state.people.values()) {
     if (!p.alive && p.death?.ld && p.death?.lm) out.push({ ld: +p.death.ld, lm: +p.death.lm, title: displayName(p), sub: `${genLabel(genOf(p.id))}${branchOf(p.id) ? ' · ' + branchOf(p.id) : ''}`, personId: p.id });
     (p.spouses || []).forEach((s) => {
-      if (!s.alive && s.death?.ld && s.death?.lm) out.push({ ld: +s.death.ld, lm: +s.death.lm, title: (s.role === 'Chồng' ? 'Ông ' : 'Bà ') + s.name, sub: `${s.role || 'Phối ngẫu'} của ${p.name}`, personId: p.id });
+      if (s.alive === false && s.death?.ld && s.death?.lm) out.push({ ld: +s.death.ld, lm: +s.death.lm, title: (s.role === 'Chồng' ? 'Ông ' : 'Bà ') + s.name, sub: `${s.role || 'Phối ngẫu'} của ${p.name}`, personId: p.id, href: spouseUrl(p, s, (p.spouses || []).indexOf(s)) });
     });
   }
   return out;

@@ -36,19 +36,61 @@ export function bindUploads(root) {
 
 // ---------------- Sửa / thêm người ----------------
 const spouseRow = (s, i) => `<div class="card pad" style="padding:12px;background:#FFFDF7" data-sp="${i}">
+  <input type="hidden" name="spouses.${i}.sid" value="${esc(s.sid || '')}">
   <div class="grid3">
     <label class="f">Vai<select name="spouses.${i}.role">${F.SPOUSE_ROLES.map((r) => `<option ${s.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
     <label class="f">Họ tên<input name="spouses.${i}.name" value="${esc(s.name || '')}" required></label>
     <label class="f">Quê / họ gốc<input name="spouses.${i}.origin" value="${esc(s.origin || '')}"></label>
   </div>
-  <div class="grid3" style="margin-top:8px"><label class="f">Năm sinh<input name="spouses.${i}.birthYear" data-num value="${s.birthYear || ''}" inputmode="numeric"></label></div>
-  <div class="row" style="margin-top:10px">
-    <label class="chk"><input type="checkbox" name="spouses.${i}.alive" ${s.alive !== false ? 'checked' : ''}>Còn sống</label>
-    <span class="small muted">Kỵ nhật âm lịch:</span>
-    <input class="inp" style="width:70px" data-num name="spouses.${i}.death.ld" value="${s.death?.ld || ''}" placeholder="ngày" aria-label="Ngày giỗ">
-    <input class="inp" style="width:70px" data-num name="spouses.${i}.death.lm" value="${s.death?.lm || ''}" placeholder="tháng" aria-label="Tháng giỗ">
-    <button type="button" class="btn sm danger" data-rmsp="${i}" style="margin-left:auto">${icon('trash', 16)}Bỏ</button>
-  </div></div>`;
+  <div class="grid3" style="margin-top:8px">
+    <label class="f">Năm sinh<input name="spouses.${i}.birthYear" data-num value="${s.birthYear || ''}" inputmode="numeric"></label>
+    <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="spouses.${i}.alive" data-spalive ${s.alive !== false ? 'checked' : ''}>Còn sống</label>
+    <button type="button" class="btn sm danger" data-rmsp="${i}" style="align-self:end;justify-self:end">${icon('trash', 16)}Bỏ</button>
+  </div>
+  <div class="sp-death" style="margin-top:8px;${s.alive !== false ? 'display:none' : ''}">
+    <div class="grid3">
+      <label class="f">Ngày mất (dương lịch)<input type="date" name="spouses.${i}.death.date" data-gio value="${esc(s.death?.date || '')}"></label>
+      <label class="f">hoặc ngày giỗ âm<input data-num name="spouses.${i}.death.ld" value="${s.death?.ld || ''}" placeholder="ngày" inputmode="numeric"></label>
+      <label class="f">tháng giỗ âm<input data-num name="spouses.${i}.death.lm" value="${s.death?.lm || ''}" placeholder="tháng" inputmode="numeric"></label>
+    </div><div class="tiny" style="color:var(--ok);margin-top:4px" data-hint>${esc(F.gioHint(s.death?.date))}</div>
+  </div>
+  <div class="tiny muted" style="margin-top:6px">Nghề nghiệp, cha mẹ ruột, tiểu sử, ảnh… của ${s.role === 'Chồng' ? 'rể' : 'dâu'}: lưu xong, mở hồ sơ người này rồi bấm vào tên ${s.role === 'Chồng' ? 'chồng' : 'vợ'}.</div></div>`;
+
+/** Ô ngày mất: gõ ngày dương → tự hiện ngày giỗ âm lịch, tự điền ô ngày/tháng âm */
+function bindGio(root) {
+  root.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.matches('[data-gio]')) {
+      const box = t.closest('.sp-death, #death-box') || root;
+      const x = F.deathFromDate(t.value);
+      const h = box.querySelector('[data-hint]'); if (h) h.textContent = F.gioHint(t.value);
+      if (x) {
+        const ld = box.querySelector('[name$="death.ld"]'), lm = box.querySelector('[name$="death.lm"]');
+        if (ld) ld.value = x.ld; if (lm) lm.value = x.lm;
+      }
+    }
+    if (t.matches('[data-spalive]')) { const c = t.closest('[data-sp]').querySelector('.sp-death'); if (c) c.style.display = t.checked ? 'none' : ''; }
+  });
+}
+/** Chuẩn hóa ngày mất: có ngày dương thì tính lại âm lịch */
+function normDeath(dd, alive) {
+  if (alive) return null;
+  if (!dd) return null;
+  if (dd.date) return F.deathFromDate(dd.date, {}) || null;
+  const out = { ld: dd.ld ?? null, lm: dd.lm ?? null };
+  if (dd.ly) out.ly = dd.ly;
+  return out.ld || out.lm || out.ly ? out : null;
+}
+/** Gộp dòng vợ/chồng trong form với dữ liệu cũ (giữ nghề nghiệp, tiểu sử… không có trong form) */
+function mergeSpouses(rows, old) {
+  return rows.filter((s) => s.name).map((s) => {
+    const o = (old || []).find((x) => x.sid && x.sid === s.sid) || {};
+    const alive = s.alive === true || s.alive === 'on';
+    const r = { ...o, ...s, sid: s.sid || o.sid || newId('s'), alive, death: normDeath(s.death, alive) };
+    if (!r.death) delete r.death;
+    return r;
+  });
+}
 
 const toArr = (o) => (o ? Object.keys(o).sort((a, b) => a - b).map((k) => o[k]) : []);
 
@@ -101,11 +143,17 @@ export function editPerson(p, opts = {}) {
         <label class="f">Năm sinh âm lịch<input name="birthLunar" value="${esc(base.birthLunar || '')}" placeholder="Tự điền theo năm dương" id="bl"></label>
         <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="alive" id="alive" ${base.alive ? 'checked' : ''}>Còn sống</label>
       </div>
-      <div class="grid3" id="death-box">
+      <div id="death-box">
+      <div class="grid3">
+        <label class="f">Ngày mất (dương lịch)<input type="date" name="death.date" data-gio value="${esc(base.death?.date || '')}"><small>Nhập ngày này thì ngày giỗ tự tính</small></label>
+        <div class="f" style="grid-column:span 2;align-self:center"><span class="small" data-hint style="color:var(--ok);font-weight:600">${esc(F.gioHint(base.death?.date))}</span></div>
+      </div>
+      <div class="tiny muted" style="margin:10px 0 4px">Không biết ngày dương? Ghi thẳng ngày giỗ âm lịch:</div>
+      <div class="grid3">
         <label class="f">Kỵ nhật — ngày âm<input name="death.ld" data-num value="${base.death?.ld || ''}" inputmode="numeric"></label>
         <label class="f">Kỵ nhật — tháng âm<select name="death.lm" data-num><option value=""></option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${+base.death?.lm === i + 1 ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select></label>
         <label class="f">Năm mất (dương, nếu biết)<input name="death.ly" data-num value="${base.death?.ly || ''}" inputmode="numeric"></label>
-      </div>
+      </div></div>
       <label class="f">Ghi chú về việc mất / an táng<input name="deathNote" value="${esc(base.deathNote || '')}" placeholder="VD: Mất ngoài biển"></label>
       <label class="f" id="married-box">Xuất giá (con gái)<input name="marriedTo" value="${esc(base.marriedTo || '')}" placeholder="VD: Xuất giá về họ Phạm, Hoài Thanh"></label>
     </div></fieldset>
@@ -145,7 +193,7 @@ export function editPerson(p, opts = {}) {
   const gSync = () => { $('#married-box', form).style.display = form.gender.value === 'nu' ? '' : 'none'; };
   form.gender.addEventListener('change', gSync); gSync();
   $('#by', form).addEventListener('input', (e) => { const y = +e.target.value; if (y > 1000 && y < 3000) $('#bl', form).value = canChiYear(y); });
-  bindUploads(form);
+  bindUploads(form); bindGio(form);
   if (opts.addSpouse) setTimeout(() => $('#sp-box', form).lastElementChild?.scrollIntoView({ block: 'center' }), 50);
 
   form.addEventListener('submit', async (e) => {
@@ -154,13 +202,13 @@ export function editPerson(p, opts = {}) {
     const pid = form.parentPick.value.trim() ? pickId(form.parentPick.value) : null;
     if (form.parentPick.value.trim() && !pid) return toast('Chọn cha/mẹ trong danh sách gợi ý', 'err');
     if (pid && p && (pid === p.id || isDescendant(pid, p.id))) return toast('Không thể chọn chính mình hoặc con cháu làm cha mẹ', 'err');
-    const out = { ...(p || {}), ...d, parentId: pid, spouses: toArr(d.spouses).filter((s) => s.name), career: toArr(d.career).filter((c) => c.text) };
+    const out = { ...(p || {}), ...d, parentId: pid, spouses: mergeSpouses(toArr(d.spouses), p?.spouses), career: toArr(d.career).filter((c) => c.text) };
     delete out.priv; delete out.parentPick;
-    if (out.alive) out.death = null;
+    out.death = normDeath(d.death, out.alive);
     if (out.rootGen === null || out.rootGen === undefined || out.rootGen === '' || out.parentId) delete out.rootGen;
     if (!out.branch) delete out.branch;
     out.updatedAt = Date.now();
-    const privData = Object.values(d.priv || {}).some(Boolean) || state.priv[p?.id] ? d.priv : undefined;
+    const privData = Object.values(d.priv || {}).some(Boolean) || state.priv[p?.id] ? { ...(state.priv[p?.id] || {}), ...d.priv } : undefined;
     try {
       await savePerson(out, privData);
       await log(isNew ? 'Thêm người' : 'Sửa thông tin', out.name);
@@ -168,6 +216,83 @@ export function editPerson(p, opts = {}) {
     } catch (err) { toast('Không lưu được: ' + err.message, 'err'); }
   });
 }
+/** Sửa hồ sơ riêng của một người vợ (dâu) hoặc chồng (rể) */
+export function editSpouse(p, key) {
+  if (!can.edit()) return toast('Bạn chưa có quyền sửa', 'err');
+  const f0 = F.findSpouse(p, key);
+  if (!f0) return toast('Không tìm thấy', 'err');
+  const s = JSON.parse(JSON.stringify(f0.s));
+  if (!s.sid) s.sid = newId('s');
+  const pv = state.priv[p.id]?.spouses?.[s.sid] || {};
+  const rel = s.role === 'Chồng' ? 'rể' : 'dâu';
+  const body = modal(`Hồ sơ ${rel}: ${s.name}`, `<form id="sform" class="stack" autocomplete="off">
+    <fieldset><legend>Cơ bản</legend><div class="stack">
+      <div class="grid3">
+        <label class="f">Vai<select name="role">${F.SPOUSE_ROLES.map((r) => `<option ${s.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+        <label class="f">Họ và tên *<input name="name" value="${esc(s.name || '')}" required></label>
+        <label class="f">Tên thường gọi<input name="commonName" value="${esc(s.commonName || '')}"></label>
+      </div>
+      <div class="grid3">
+        <label class="f">Năm sinh<input name="birthYear" data-num value="${s.birthYear || ''}" inputmode="numeric"></label>
+        <label class="f">Quê / họ gốc<input name="origin" value="${esc(s.origin || '')}"></label>
+        <label class="f">Cha mẹ ruột<input name="parents" value="${esc(s.parents || '')}" placeholder="VD: Con ông Trần Cận, bà Đặng Thị Ư"></label>
+      </div>
+    </div></fieldset>
+    <fieldset><legend>Nghề nghiệp · sự nghiệp</legend><div class="stack">
+      <div class="grid3">
+        <label class="f">Nghề nghiệp<input name="job" value="${esc(s.job || '')}"></label>
+        <label class="f">Chức danh / chức vụ<input name="title" value="${esc(s.title || '')}"></label>
+        <label class="f">Học vấn<input name="education" value="${esc(s.education || '')}"></label>
+      </div>
+      <label class="f">Quá trình công tác <small>(mỗi dòng một giai đoạn, VD: 1990-2010: Trạm y tế xã, y sĩ)</small><textarea name="careerText" rows="3">${esc((s.career || []).map((c) => (F.careerSpan(c) ? F.careerSpan(c).replace(' – ', '-') + ': ' : '') + c.text).join('\n'))}</textarea></label>
+      <label class="f">Công trạng · khen thưởng<textarea name="honors" rows="2">${esc(s.honors || '')}</textarea></label>
+    </div></fieldset>
+    <fieldset><legend>Sinh — mất</legend><div class="stack">
+      <label class="chk"><input type="checkbox" name="alive" id="s-alive" ${s.alive !== false ? 'checked' : ''}>Còn sống</label>
+      <div id="death-box" style="${s.alive !== false ? 'display:none' : ''}">
+        <div class="grid3">
+          <label class="f">Ngày mất (dương lịch)<input type="date" name="death.date" data-gio value="${esc(s.death?.date || '')}"></label>
+          <label class="f">hoặc ngày giỗ âm<input name="death.ld" data-num value="${s.death?.ld || ''}" inputmode="numeric"></label>
+          <label class="f">tháng giỗ âm<input name="death.lm" data-num value="${s.death?.lm || ''}" inputmode="numeric"></label>
+        </div>
+        <div class="small" data-hint style="color:var(--ok);font-weight:600;margin-top:6px">${esc(F.gioHint(s.death?.date))}</div>
+        <label class="f" style="margin-top:10px">Ghi chú về việc mất / an táng<input name="deathNote" value="${esc(s.deathNote || '')}"></label>
+      </div>
+    </div></fieldset>
+    <fieldset><legend>Ảnh &amp; tiểu sử</legend><div class="stack">
+      ${photoField('photo', s.photo, 'Ảnh chân dung')}
+      <label class="f">Tiểu sử<textarea name="bio">${esc(s.bio || '')}</textarea></label>
+    </div></fieldset>
+    <fieldset><legend>Riêng tư — chỉ thành viên xem</legend><div class="grid2">
+      <label class="f">Điện thoại<input name="priv.phone" value="${esc(pv.phone || '')}" inputmode="tel"></label>
+      <label class="f">Địa chỉ<input name="priv.address" value="${esc(pv.address || '')}"></label>
+    </div></fieldset>
+    <div class="row end"><button type="button" class="btn ghost" data-close>Hủy</button><button class="btn primary lg">${icon('check', 18)}Lưu</button></div>
+  </form>`, { wide: true });
+  const form = $('#sform', body);
+  bindUploads(form); bindGio(form);
+  form.alive.addEventListener('change', () => { $('#death-box', form).style.display = form.alive.checked ? 'none' : ''; });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = formData(form);
+    const out = { ...s, ...v, career: F.parseCareer(v.careerText), death: normDeath(v.death, v.alive) };
+    delete out.careerText; delete out.priv;
+    Object.keys(out).forEach((k) => (out[k] === '' || out[k] === null || out[k] === undefined) && k !== 'alive' && delete out[k]);
+    const np = JSON.parse(JSON.stringify(p));
+    np.spouses[f0.i] = out;
+    let priv;
+    if (v.priv.phone || v.priv.address || state.priv[p.id]?.spouses?.[s.sid]) {
+      priv = { ...(state.priv[p.id] || {}), spouses: { ...(state.priv[p.id]?.spouses || {}), [s.sid]: v.priv } };
+    }
+    try {
+      await savePerson(np, priv);
+      await log('Sửa hồ sơ ' + rel, out.name);
+      closeModal(); toast('Đã lưu');
+      if (location.hash.startsWith('#/phoi-ngau/') && !location.hash.endsWith('/' + s.sid)) location.hash = `#/phoi-ngau/${p.id}/${s.sid}`;
+    } catch (err) { toast('Không lưu được: ' + err.message, 'err'); }
+  };
+}
+
 function isDescendant(id, ancestorId) { let p = F.person(id); while (p) { if (p.parentId === ancestorId) return true; p = F.parentOf(p); } return false; }
 
 // ---------------- Trang quản trị ----------------
@@ -273,10 +398,15 @@ function nodeToPerson(n, old) {
     ...(old || {}), name: n.name.trim(), gender: n.gender || 'nam', alive: !!n.alive,
     birthYear: NUM(n.birthYear), commonName: n.commonName || '', job: n.job || '', title: n.title || '', education: n.education || '',
     honors: n.honors || '', career: F.parseCareer(n.careerText),
-    death: n.alive ? null : { ...(old?.death || {}), ld: NUM(n.deathLd), lm: NUM(n.deathLm) },
+    death: n.alive ? null : (n.deathDate ? F.deathFromDate(n.deathDate) : { ...(old?.death || {}), ld: NUM(n.deathLd), lm: NUM(n.deathLm) }),
     spouses: (n.spouses || []).filter((s) => s.name).map((s) => {
-      const o = (old?.spouses || []).find((x) => F.fold(x.name) === F.fold(s.name)) || {};
-      return { ...o, role: s.role, name: s.name.trim(), origin: s.origin || '', birthYear: NUM(s.birthYear), alive: s.alive !== false };
+      const o = (old?.spouses || []).find((x) => (s.sid && x.sid === s.sid) || F.fold(x.name) === F.fold(s.name)) || {};
+      const alive = s.alive !== false;
+      const r = { ...o, sid: o.sid || s.sid || newId('s'), role: s.role, name: s.name.trim(), origin: s.origin || '', birthYear: NUM(s.birthYear), alive };
+      if (s.job) r.job = s.job;
+      r.death = alive ? null : (s.deathDate ? F.deathFromDate(s.deathDate) : (s.deathLd || s.deathLm ? { ld: NUM(s.deathLd), lm: NUM(s.deathLm) } : o.death || null));
+      if (!r.death) delete r.death;
+      return r;
     }),
     updatedAt: Date.now(),
   };
@@ -290,7 +420,7 @@ function diffs(old, neu) {
   const out = [];
   const show = (k, v) => (k === 'alive' ? (v ? 'có' : 'không') : k === 'gender' ? (v === 'nu' ? 'nữ' : 'nam') : k === 'order' ? F.thuName(v) : v ?? '');
   CMP.forEach(([k, l]) => { const a = old[k] ?? '', b = neu[k] ?? ''; if (String(a) !== String(b) && !(a === '' && b === '')) out.push(`${l}: ${show(k, a) || '—'} → ${show(k, b) || '—'}`); });
-  const g = (p) => (p.death?.ld ? p.death.ld + '/' + p.death.lm : '');
+  const g = (p) => (p.death?.ld ? p.death.ld + '/' + p.death.lm + (p.death.date ? ' (mất ' + F.fmtISO(p.death.date) + ')' : '') : '');
   if (g(old) !== g(neu)) out.push(`Ngày giỗ: ${g(old) || '—'} → ${g(neu) || '—'}`);
   if (F.careerText(old.career) !== F.careerText(neu.career)) out.push('Quá trình công tác: cập nhật');
   const sp = (p) => (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.birthYear ? ' sinh ' + s.birthYear : ''}`).join('; ');
@@ -309,7 +439,7 @@ function reviewBranch(s, after) {
     const ch = old ? diffs(old, neu) : [];
     const dupe = !old && n.parentKey === rootN.key ? F.kids(anchor.id).find((k) => F.fold(k.name) === F.fold(n.name)) : null;
     const status = !old ? '<span class="tag ok">Mới</span>' : ch.length ? '<span class="tag red">Có sửa</span>' : '<span class="tag">Không đổi</span>';
-    const info = [n.birthYear && 'sinh ' + n.birthYear, !n.alive && ('đã mất' + (n.deathLd ? ', giỗ ' + n.deathLd + '/' + n.deathLm : '')), n.job, (n.spouses || []).map((x) => `${x.role === 'Chồng' ? 'chồng' : 'vợ'} ${x.name}`).join(', '), n.phone && 'có SĐT'].filter(Boolean).join(' · ');
+    const info = [n.birthYear && 'sinh ' + n.birthYear, !n.alive && ('đã mất' + (n.deathDate ? ' ngày ' + F.fmtISO(n.deathDate) : '') + (n.deathLd ? ', giỗ ' + n.deathLd + '/' + n.deathLm + ' âm' : '')), n.job, (n.spouses || []).map((x) => `${x.role === 'Chồng' ? 'chồng' : 'vợ'} ${x.name}`).join(', '), n.phone && 'có SĐT'].filter(Boolean).join(' · ');
     return `<div style="margin-left:${depth * 18}px;padding:8px 10px;border-left:2px solid var(--gold-2);margin-bottom:4px;background:#FFFDF7;border-radius:0 8px 8px 0">
       <label class="chk"><input type="checkbox" data-ck="${n.key}" ${old && !ch.length && !n.phone && !n.address && !n.note ? '' : 'checked'}><span><b>${esc(n.name)}</b> ${status} <span class="tiny muted">${n.order ? 'thứ ' + esc(F.thuName(n.order)) : ''}</span>
       ${info && !old ? `<div class="small muted">${esc(info)}</div>` : ''}
@@ -470,14 +600,14 @@ function usageNote() {
 }
 
 // --- Nhập / xuất
-const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc', 'nghe_nghiep', 'hoc_van', 'qua_trinh_cong_tac', 'cong_trang'];
+const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc', 'nghe_nghiep', 'hoc_van', 'qua_trinh_cong_tac', 'cong_trang', 'ngay_mat'];
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function toCSV() {
   const rows = [COLS];
   for (const p of state.people.values()) {
     const pv = state.priv[p.id] || {};
     rows.push([p.id, p.name, p.gender, p.parentId || '', (p.otherParentIdx || 0) + 1, p.order || '', p.branch || '', p.commonName || '', p.tenTu || '', p.thuyHieu || '', p.title || '', p.alive ? 1 : 0, p.birthYear || '', p.death?.ld || '', p.death?.lm || '', p.death?.ly || '', p.marriedTo || '', p.adopted ? 1 : 0,
-      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.birthYear ? ' [sinh ' + s.birthYear + ']' : ''}${s.alive === false ? ' [mất' + (s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '', p.job || '', p.education || '', F.careerText(p.career), p.honors || '']);
+      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.birthYear ? ' [sinh ' + s.birthYear + ']' : ''}${s.alive === false ? ' [mất' + (s.death?.date ? ' ' + F.fmtISO(s.death.date) : s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '', p.job || '', p.education || '', F.careerText(p.career), p.honors || '', p.death?.date ? F.fmtISO(p.death.date) : '']);
   }
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
@@ -497,6 +627,7 @@ function parseCSV(text) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((r) => r.some((x) => x.trim()));
 }
+const CSV_KEYS = ['name', 'gender', 'parentId', 'otherParentIdx', 'order', 'branch', 'commonName', 'tenTu', 'thuyHieu', 'title', 'alive', 'birthYear', 'death', 'marriedTo', 'adopted', 'spouses', 'bio', 'rootGen', 'job', 'education', 'career', 'honors'];
 function rowsToPeople(rows) {
   const head = rows[0].map((h) => F.fold(h).trim().replace(/\s+/g, '_'));
   const ix = (k) => head.indexOf(k);
@@ -515,18 +646,29 @@ function rowsToPeople(rows) {
     const num = (k) => (g(k) === '' ? null : Number(g(k)));
     const spouses = g('vo_chong') ? g('vo_chong').split(';').map((x) => x.trim()).filter(Boolean).map((x) => {
       const by = x.match(/\[sinh\s*(\d{4})\]/); x = x.replace(/\s*\[sinh\s*\d{4}\]/, '');
+      const dd = x.match(/\[mất\s*(\d{1,2}\/\d{1,2}\/\d{4})\]/); if (dd) x = x.replace(/\[mất\s*\d{1,2}\/\d{1,2}\/\d{4}\]/, '[mất]');
       const m = x.match(/^(?:([^:]+):)?\s*([^()[\]]+?)\s*(?:\(([^)]*)\))?\s*(?:\[mất\s*(\d+)?\/?(\d+)?\])?$/);
       const sp = m ? { role: (m[1] || 'Chánh thất').trim(), name: m[2].trim(), origin: m[3] || '', alive: !/\[mất/.test(x), death: m[4] ? { ld: +m[4], lm: +m[5] } : null } : { role: 'Chánh thất', name: x, alive: true };
       if (by) sp.birthYear = +by[1];
+      if (dd) { sp.death = F.deathFromDate(dd[1]); sp.alive = false; }
       return sp;
     }) : [];
     const alive = g('con_song') === '' ? !(num('ky_nhat_ngay') || num('nam_mat')) : ['1', 'x', 'co', 'có', 'true'].includes(F.fold(g('con_song')));
-    const p = { id, name: g('ho_ten'), gender: gt || 'nam', parentId: g('cha_me_id') ? g('cha_me_id').replace(/[^\w-]/g, '_') : null, otherParentIdx: Math.max(0, (num('me_la_vo_so') || 1) - 1), order: num('thu'), branch: g('phai') || undefined,
+    let p = { id, name: g('ho_ten'), gender: gt || 'nam', parentId: g('cha_me_id') ? g('cha_me_id').replace(/[^\w-]/g, '_') : null, otherParentIdx: Math.max(0, (num('me_la_vo_so') || 1) - 1), order: num('thu'), branch: g('phai') || undefined,
       commonName: g('ten_thuong_goi'), tenTu: g('ten_tu'), thuyHieu: g('thuy_hieu'), title: g('chuc_danh'), alive, birthYear: num('nam_sinh'),
       death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia') === '0' ? '' : g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su'), rootGen: g('doi_goc') === '' ? undefined : num('doi_goc'), job: g('nghe_nghiep'), education: g('hoc_van'), career: g('qua_trinh_cong_tac') ? F.parseCareer(g('qua_trinh_cong_tac')) : undefined, honors: g('cong_trang') };
+    if (!alive && g('ngay_mat')) { const x = F.deathFromDate(g('ngay_mat')); if (x) p.death = x; else errors.push(`Dòng ${line}: ngày mất phải dạng ngày/tháng/năm, VD 12/05/2001`); }
     Object.keys(p).forEach((k) => (p[k] === '' || p[k] === undefined) && delete p[k]);
+    // Giữ những gì không có trong file (ảnh, hồ sơ dâu/rể, ghi chú…) của người đã có
+    const old = state.people.get(id);
+    if (old) {
+      const keep = { ...old };
+      CSV_KEYS.forEach((k) => { if (p[k] === undefined) delete keep[k]; });
+      p.spouses = (p.spouses || []).map((s) => { const o = (old.spouses || []).find((x) => F.fold(x.name) === F.fold(s.name)); return o ? { ...o, ...s, sid: o.sid } : s; });
+      Object.assign(keep, p); p = keep;
+    }
     if (p.death && p.death.lm && (p.death.lm < 1 || p.death.lm > 12)) errors.push(`Dòng ${line}: tháng giỗ phải từ 1 đến 12`);
-    if (g('dien_thoai') || g('dia_chi')) priv[id] = { phone: g('dien_thoai'), address: g('dia_chi') };
+    if (g('dien_thoai') || g('dia_chi')) priv[id] = { ...(state.priv[id] || {}), phone: g('dien_thoai'), address: g('dia_chi') };
     people.push({ p, line });
   });
   people.forEach(({ p, line }) => { if (p.parentId && !ids.has(p.parentId) && !state.people.has(p.parentId)) errors.push(`Dòng ${line}: không tìm thấy cha/mẹ có id “${p.parentId}”`); });
