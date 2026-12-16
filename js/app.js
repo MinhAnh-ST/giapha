@@ -43,6 +43,8 @@ function route() {
     if (m) {
       $$('.nav a, .bottom-nav a').forEach((a) => a.classList.toggle('on', a.dataset.k === key));
       view.className = 'content' + (full ? ' full' : '');
+      // Người mở link mời chỉ thấy phiếu điền, không có menu hay đường sang trang khác
+      document.body.classList.toggle('form-only', key === 'form');
       if (path !== lastPath) window.scrollTo(0, 0);
       lastPath = path;
       try { fn(view, query, ...m.slice(1)); }
@@ -307,7 +309,7 @@ function profile(el, q, id) {
         </div>
         ${!can.member() && p.alive ? '<div class="note small" style="margin-top:12px">Thông tin liên lạc chỉ hiện với thành viên đã đăng nhập.</div>' : ''}
       </div>
-      ${p.spouses?.length ? `<div class="card pad"><h3>Phối ngẫu</h3><div class="stack" style="gap:8px">${p.spouses.map((s) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div><b>${esc(s.role || '')}:</b> ${esc(s.name)}${s.origin ? ` <span class="muted small">— quê ${esc(s.origin)}</span>` : ''}</div><div class="small muted">${s.alive ? 'Còn sống' : (s.death?.ld ? 'Kỵ nhật ' + esc(F.lunarText(s.death)) : 'Đã mất')}</div></div>`).join('')}</div></div>` : ''}
+      ${p.spouses?.length ? `<div class="card pad"><h3>Phối ngẫu</h3><div class="stack" style="gap:8px">${p.spouses.map((s) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div><b>${esc(s.role || '')}:</b> ${esc(s.name)}${s.birthYear ? ` <span class="muted small">sinh ${esc(s.birthYear)}</span>` : ''}${s.origin ? ` <span class="muted small">— quê ${esc(s.origin)}</span>` : ''}</div><div class="small muted">${s.alive ? 'Còn sống' : (s.death?.ld ? 'Kỵ nhật ' + esc(F.lunarText(s.death)) : 'Đã mất')}</div></div>`).join('')}</div></div>` : ''}
       ${children.length && F.showsDescendants(p) ? `<div class="card pad"><h3>Con (${F.genLabel(F.genOf(p.id) + 1)})</h3>${byMother}</div>` : ''}
       ${children.length && !F.showsDescendants(p) ? `<div class="card pad"><h3>Con</h3><div class="pills">${children.map(pill).join('')}</div><div class="tiny muted" style="margin-top:8px">Con của con gái (bên ngoại) — hiện vì đã được ghi vào phả.</div></div>` : ''}
       ${siblings.length ? `<div class="card pad"><h3>Anh chị em ruột</h3><div class="pills">${siblings.map(pill).join('')}</div></div>` : ''}
