@@ -600,14 +600,15 @@ function usageNote() {
 }
 
 // --- Nhập / xuất
-const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc', 'nghe_nghiep', 'hoc_van', 'qua_trinh_cong_tac', 'cong_trang', 'ngay_mat'];
+const COLS = ['id', 'ho_ten', 'gioi_tinh', 'cha_me_id', 'me_la_vo_so', 'thu', 'phai', 'ten_thuong_goi', 'ten_tu', 'thuy_hieu', 'chuc_danh', 'con_song', 'nam_sinh', 'ky_nhat_ngay', 'ky_nhat_thang', 'nam_mat', 'xuat_gia', 'duong_tu', 'vo_chong', 'tieu_su', 'dien_thoai', 'dia_chi', 'doi_goc', 'nghe_nghiep', 'hoc_van', 'qua_trinh_cong_tac', 'cong_trang', 'ngay_mat', 'ngay_sinh', 'noi_an_tang', 'vc_nghe_nghiep', 'vc_hoc_van', 'vc_cha_me', 'vc_cong_trang', 'vc_tieu_su'];
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function toCSV() {
   const rows = [COLS];
   for (const p of state.people.values()) {
     const pv = state.priv[p.id] || {};
     rows.push([p.id, p.name, p.gender, p.parentId || '', (p.otherParentIdx || 0) + 1, p.order || '', p.branch || '', p.commonName || '', p.tenTu || '', p.thuyHieu || '', p.title || '', p.alive ? 1 : 0, p.birthYear || '', p.death?.ld || '', p.death?.lm || '', p.death?.ly || '', p.marriedTo || '', p.adopted ? 1 : 0,
-      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.birthYear ? ' [sinh ' + s.birthYear + ']' : ''}${s.alive === false ? ' [mất' + (s.death?.date ? ' ' + F.fmtISO(s.death.date) : s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '', p.job || '', p.education || '', F.careerText(p.career), p.honors || '', p.death?.date ? F.fmtISO(p.death.date) : '']);
+      (p.spouses || []).map((s) => `${s.role}: ${s.name}${s.origin ? ' (' + s.origin + ')' : ''}${s.birthYear ? ' [sinh ' + s.birthYear + ']' : ''}${s.alive === false ? ' [mất' + (s.death?.date ? ' ' + F.fmtISO(s.death.date) : s.death?.ld ? ' ' + s.death.ld + '/' + s.death.lm : '') + ']' : ''}`).join('; '), p.bio || '', pv.phone || '', pv.address || '', p.rootGen ?? '', p.job || '', p.education || '', F.careerText(p.career), p.honors || '', p.death?.date ? F.fmtISO(p.death.date) : '', pv.birthDate || '', p.deathNote || '',
+      p.spouses?.[0]?.job || '', p.spouses?.[0]?.education || '', p.spouses?.[0]?.parents || '', p.spouses?.[0]?.honors || '', p.spouses?.[0]?.bio || '']);
   }
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
@@ -627,7 +628,7 @@ function parseCSV(text) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((r) => r.some((x) => x.trim()));
 }
-const CSV_KEYS = ['name', 'gender', 'parentId', 'otherParentIdx', 'order', 'branch', 'commonName', 'tenTu', 'thuyHieu', 'title', 'alive', 'birthYear', 'death', 'marriedTo', 'adopted', 'spouses', 'bio', 'rootGen', 'job', 'education', 'career', 'honors'];
+const CSV_KEYS = ['deathNote', 'name', 'gender', 'parentId', 'otherParentIdx', 'order', 'branch', 'commonName', 'tenTu', 'thuyHieu', 'title', 'alive', 'birthYear', 'death', 'marriedTo', 'adopted', 'spouses', 'bio', 'rootGen', 'job', 'education', 'career', 'honors'];
 function rowsToPeople(rows) {
   const head = rows[0].map((h) => F.fold(h).trim().replace(/\s+/g, '_'));
   const ix = (k) => head.indexOf(k);
@@ -657,6 +658,12 @@ function rowsToPeople(rows) {
     let p = { id, name: g('ho_ten'), gender: gt || 'nam', parentId: g('cha_me_id') ? g('cha_me_id').replace(/[^\w-]/g, '_') : null, otherParentIdx: Math.max(0, (num('me_la_vo_so') || 1) - 1), order: num('thu'), branch: g('phai') || undefined,
       commonName: g('ten_thuong_goi'), tenTu: g('ten_tu'), thuyHieu: g('thuy_hieu'), title: g('chuc_danh'), alive, birthYear: num('nam_sinh'),
       death: alive ? null : { ld: num('ky_nhat_ngay'), lm: num('ky_nhat_thang'), ly: num('nam_mat') }, marriedTo: g('xuat_gia') === '0' ? '' : g('xuat_gia'), adopted: g('duong_tu') === '1', spouses, bio: g('tieu_su'), rootGen: g('doi_goc') === '' ? undefined : num('doi_goc'), job: g('nghe_nghiep'), education: g('hoc_van'), career: g('qua_trinh_cong_tac') ? F.parseCareer(g('qua_trinh_cong_tac')) : undefined, honors: g('cong_trang') };
+    if (g('noi_an_tang')) p.deathNote = g('noi_an_tang');
+    // Thông tin chi tiết của vợ/chồng thứ nhất
+    if (p.spouses?.[0]) {
+      const vc = { job: g('vc_nghe_nghiep'), education: g('vc_hoc_van'), parents: g('vc_cha_me'), honors: g('vc_cong_trang'), bio: g('vc_tieu_su') };
+      Object.entries(vc).forEach(([k, v]) => { if (v) p.spouses[0][k] = v; });
+    }
     if (!alive && g('ngay_mat')) { const x = F.deathFromDate(g('ngay_mat')); if (x) p.death = x; else errors.push(`Dòng ${line}: ngày mất phải dạng ngày/tháng/năm, VD 12/05/2001`); }
     Object.keys(p).forEach((k) => (p[k] === '' || p[k] === undefined) && delete p[k]);
     // Giữ những gì không có trong file (ảnh, hồ sơ dâu/rể, ghi chú…) của người đã có
@@ -668,7 +675,7 @@ function rowsToPeople(rows) {
       Object.assign(keep, p); p = keep;
     }
     if (p.death && p.death.lm && (p.death.lm < 1 || p.death.lm > 12)) errors.push(`Dòng ${line}: tháng giỗ phải từ 1 đến 12`);
-    if (g('dien_thoai') || g('dia_chi')) priv[id] = { ...(state.priv[id] || {}), phone: g('dien_thoai'), address: g('dia_chi') };
+    if (g('dien_thoai') || g('dia_chi') || g('ngay_sinh')) priv[id] = { ...(state.priv[id] || {}), ...(g('dien_thoai') ? { phone: g('dien_thoai') } : {}), ...(g('dia_chi') ? { address: g('dia_chi') } : {}), ...(g('ngay_sinh') ? { birthDate: g('ngay_sinh') } : {}) };
     people.push({ p, line });
   });
   people.forEach(({ p, line }) => { if (p.parentId && !ids.has(p.parentId) && !state.people.has(p.parentId)) errors.push(`Dòng ${line}: không tìm thấy cha/mẹ có id “${p.parentId}”`); });

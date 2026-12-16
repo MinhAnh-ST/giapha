@@ -3,6 +3,7 @@ import { state, can, deletePerson, log } from './store.js';
 import * as F from './family.js';
 import { esc, $, $$, icon, toast, confirmBox } from './util.js';
 import { editPerson, editSpouse } from './admin.js';
+import * as D from './decor.js';
 
 export const DIM = { cw: 150, sw: 128, gap: 6, h: 68, gx: 22, gy: 74 };
 
@@ -78,7 +79,9 @@ export function computeLayout(opts) {
 
 export function cardHTML(p, opts = {}) {
   const meta = opts.meta ?? (p.alive ? (p.birthYear ? 'Sinh ' + p.birthYear : `${F.genLabel(F.genOf(p.id))}`) : (p.death?.ld ? 'Kỵ ' + p.death.ld + '/' + p.death.lm + ' âm' : 'Đã mất'));
-  const root = !F.parentOf(p) && F.genOf(p.id) === 1;
+  // Thẻ đỏ cho Thủy tổ: tên khớp ô “Thủy tổ” trong Cài đặt; không khớp thì lấy người đời 1 không có cha mẹ
+  const fid = F.founderId();
+  const root = fid ? p.id === fid : !F.parentOf(p) && F.genOf(p.id) === 1;
   return `<div class="pc ${p.gender === 'nu' ? 'nu' : ''} ${root ? 'root' : ''} ${opts.compact ? 'compact' : ''} ${opts.line ? 'line' : ''}" data-id="${p.id}" style="width:${opts.cw || DIM.cw}px;height:${opts.h || DIM.h}px" title="${esc(F.displayName(p))}">
     ${opts.noAv || opts.compact ? '' : `<div class="av">${p.photo && opts.photos !== false ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc(p.name.split(' ').pop().charAt(0))}</div>`}
     <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="meta">${esc(meta)}</div></div>
@@ -131,8 +134,13 @@ export function renderTree(el, q = {}) {
     <a class="btn sm" href="#/in-pha-do">${icon('print', 16)}In / xuất ảnh</a>
     ${can.edit() ? `<button class="btn sm primary" data-a="add">${icon('plus', 16)}Thêm người</button>` : ''}
   </div>
-  <div class="frame"><div class="frame-in">
+  <div class="frame deco" style="background-image:${D.fretURI()}"><div class="frame-in" style="--wave:${D.waveURI('#E2C994')}">
     <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <div class="fd-orn" aria-hidden="true">
+      <div class="fd-c1">${D.cloud({ w: 170, opacity: 0.35 })}</div><div class="fd-c2">${D.cloud({ w: 140, opacity: 0.3 })}</div>
+      <div class="fd-dl">${D.dragon({ w: 190 })}</div><div class="fd-dr">${D.dragon({ w: 190, flip: true })}</div>
+      <div class="fd-ll">${D.lotus({ w: 96 })}</div><div class="fd-lr">${D.lotus({ w: 96 })}</div><div class="fd-wave"></div>
+    </div>
     <div class="viewport" id="vp"><div class="stage" id="stage"></div><div class="gen-rail" id="rail"></div>
       <div class="zoom-box"><button data-a="zo" aria-label="Thu nhỏ">${icon('minus')}</button><span id="zv">100%</span><button data-a="zi" aria-label="Phóng to">${icon('plus')}</button></div>
       <div id="drawer"></div>

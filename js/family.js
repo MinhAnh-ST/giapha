@@ -36,6 +36,15 @@ export const genOf = (id) => idx().gen.get(id) ?? 1;
 export const branchOf = (id) => idx().branch.get(id) || '';
 export const person = (id) => state.people.get(id);
 export const parentOf = (p) => (p?.parentId ? state.people.get(p.parentId) : null);
+/** Thủy tổ: người có tên khớp ô “Thủy tổ” trong Cài đặt (tính một lần mỗi lần dữ liệu đổi) */
+export function founderId() {
+  const c = idx();
+  if (c.founder !== undefined) return c.founder;
+  const f = fold(state.settings.founder || '');
+  const hit = f ? [...state.people.values()].filter((p) => f.endsWith(fold(p.name)) && genOf(p.id) === 1) : [];
+  c.founder = hit.length === 1 ? hit[0].id : null;
+  return c.founder;
+}
 export const maxGen = () => Math.max(1, ...idx().gen.values());
 export const minGen = () => Math.min(1, ...idx().gen.values());
 /** Nhãn đời. Đời ≤ 0 là tiền nhân phía trên Thủy tổ (VD: họ ngoại có đất hương hỏa) */
@@ -101,10 +110,12 @@ export const spouseUrl = (p, s, i) => `#/phoi-ngau/${p.id}/${spouseKey(s, i)}`;
 /** Các ngày giỗ: người trong họ + phối ngẫu đã mất */
 export function allMemorials() {
   const out = [];
+  // Vợ/chồng đã có hồ sơ riêng trong phả (VD bà Trư bên họ Trần) thì không tính giỗ hai lần
+  const deadKey = new Set([...state.people.values()].filter((p) => !p.alive && p.death?.ld).map((p) => fold(p.name) + '|' + p.death.ld + '|' + p.death.lm));
   for (const p of state.people.values()) {
     if (!p.alive && p.death?.ld && p.death?.lm) out.push({ ld: +p.death.ld, lm: +p.death.lm, title: displayName(p), sub: `${genLabel(genOf(p.id))}${branchOf(p.id) ? ' · ' + branchOf(p.id) : ''}`, personId: p.id });
     (p.spouses || []).forEach((s) => {
-      if (s.alive === false && s.death?.ld && s.death?.lm) out.push({ ld: +s.death.ld, lm: +s.death.lm, title: (s.role === 'Chồng' ? 'Ông ' : 'Bà ') + s.name, sub: `${s.role || 'Phối ngẫu'} của ${p.name}`, personId: p.id, href: spouseUrl(p, s, (p.spouses || []).indexOf(s)) });
+      if (s.alive === false && s.death?.ld && s.death?.lm && !deadKey.has(fold(s.name) + '|' + s.death.ld + '|' + s.death.lm)) out.push({ ld: +s.death.ld, lm: +s.death.lm, title: (s.role === 'Chồng' ? 'Ông ' : 'Bà ') + s.name, sub: `${s.role || 'Phối ngẫu'} của ${p.name}`, personId: p.id, href: spouseUrl(p, s, (p.spouses || []).indexOf(s)) });
     });
   }
   return out;

@@ -5,6 +5,7 @@ import { esc, $, icon, toast, loadScript, download } from './util.js';
 import { pageHead, personDatalist, pickId, pickLabel } from './app.js';
 import { computeLayout, stageHTML } from './tree.js';
 import { qrSvg } from './admin.js';
+import { decoratedSheet } from './decor.js';
 
 const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3' };
 const PAPER = { A3: [1500, 1040, 'A3'], A2: [2120, 1500, 'A2'], A1: [3000, 2120, 'A1'], A0: [4240, 3000, 'A0'] };
@@ -37,29 +38,26 @@ export function renderPrint(el) {
     ps.textContent = `@media print{@page{size:${pz[2]} landscape;margin:6mm}}`;
     $('#pscale').style.width = SHEET.w + 'px';
     const roots = P.branch ? [...state.people.values()].filter((p) => F.branchOf(p.id) === P.branch && F.branchOf(p.parentId) !== P.branch) : F.idx().roots;
-    const s = SHEET, cdw = 96;
-    const aw = s.w - 28 - 12 - cdw * 2 - 40, ah = s.h - 28 - 12 - 190;
+    const s = SHEET;
+    const s2 = state.settings;
+    // Vùng đặt cây do khung trang trí quy định
+    const probe = decoratedSheet({ w: s.w, h: s.h, title: '' });
+    const aw = probe.area.w - 20, ah = probe.area.h - 10;
     const base = { roots, spouses: P.spouses, genFrom: P.from, genTo: Math.max(P.from, P.to) };
-    const lay = (h) => computeLayout(h ? { ...base, horizontal: true, dim: { cw: 116, sw: 104, h: 32, gyH: 28, gap: 3 } } : { ...base, dim: { cw: 82, sw: 76, h: 66, gy: 40, gx: 8, gap: 4 } });
-    const fitK = (L) => Math.min(1.4, aw / Math.max(1, L.width), ah / Math.max(1, L.height));
+    const lay = (h) => computeLayout(h ? { ...base, horizontal: true, dim: { cw: 116, sw: 104, h: 32, gyH: 30, gap: 3 } } : { ...base, dim: { cw: 82, sw: 76, h: 66, gy: 40, gx: 8, gap: 4 } });
+    const fitK = (L) => Math.min(1.5, aw / Math.max(1, L.width), ah / Math.max(1, L.height));
     let L;
     if (P.orient === 'auto') { const a = lay(false), b = lay(true); L = fitK(b) > fitK(a) * 1.15 ? b : a; } else L = lay(P.orient === 'h');
     const k = fitK(L);
-    const s2 = state.settings;
     $('#pwarn').innerHTML = k < 0.5 ? `<div class="note warn" style="margin-bottom:12px">Chữ trên bản in sẽ khá nhỏ (${Math.round(k * 100)}%). Nên chọn khổ giấy lớn hơn (tiệm in khổ lớn in được A1, A0), in riêng từng phái hoặc giới hạn số đời.</div>` : '';
-    $('#pscale').innerHTML = `<div class="print-sheet" id="sheet" style="width:${s.w}px;height:${s.h}px"><div class="p1" style="height:100%"><div class="p2" style="height:100%">
-      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-      <div class="cau-doi" style="width:${cdw}px"><div>${words(s2.cauDoiTrai)}</div></div>
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:26px 0 16px;min-width:0">
-        <div class="row" style="gap:18px;flex-wrap:nowrap">${cloud(false)}<div class="banner">Gia Phả ${esc(s2.familyName)}</div>${cloud(true)}</div>
-        <div style="font-family:var(--serif);color:var(--gold-ink);margin-top:12px;font-size:15px;letter-spacing:1px">${esc(s2.placeOld || s2.place)} · Thủy tổ ${esc(s2.founder)}${P.branch ? ' · ' + esc(P.branch) : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}</div>
-        <div style="flex:1;width:100%;display:flex;justify-content:center;align-items:flex-start;margin-top:22px;overflow:hidden">
-          <div style="position:relative;width:${L.width * k}px;height:${L.height * k}px"><div class="stage" style="width:${L.width}px;height:${L.height}px;transform:scale(${k})">${stageHTML(L, { spouses: P.spouses, compact: true, line: L.H, meta: P.meta ? undefined : '' })}</div></div>
-        </div>
-        <div class="tiny" style="color:var(--ink-3)">In ngày ${new Date().toLocaleDateString('vi-VN')} · ${state.people.size} người trong phả</div>
-      </div>
-      <div class="cau-doi" style="width:${cdw}px"><div>${words(s2.cauDoiPhai)}</div></div>
-    </div></div></div>`;
+    const tree = `<div style="position:relative;width:${L.width * k}px;height:${L.height * k}px"><div class="stage" style="width:${L.width}px;height:${L.height}px;transform:scale(${k})">${stageHTML(L, { spouses: P.spouses, compact: true, line: L.H, meta: P.meta ? undefined : '' })}</div></div>`;
+    const sheet = decoratedSheet({
+      w: s.w, h: s.h, title: 'Gia Phả ' + (s2.familyName || ''),
+      subtitle: `${s2.placeOld || s2.place} · Thủy tổ ${String(s2.founder || '').replace(/^Ngài\s+/, '')}${P.branch ? ' · ' + P.branch : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}`,
+      left: s2.cauDoiTrai, right: s2.cauDoiPhai, body: tree,
+      footer: `In ngày ${new Date().toLocaleDateString('vi-VN')} · ${state.people.size} người trong phả`,
+    });
+    $('#pscale').innerHTML = sheet.html;
     fit();
   };
   const fit = () => { const w = $('#pwrap')?.clientWidth || SHEET.w; const sc = Math.min(1, w / SHEET.w); $('#pscale').style.transform = `scale(${sc})`; $('#pwrap').style.height = SHEET.h * sc + 'px'; };

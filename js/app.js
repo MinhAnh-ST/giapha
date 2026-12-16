@@ -308,7 +308,7 @@ function profile(el, q, id) {
           ${kv('Thân phụ / mẫu', par ? `<a href="#/nguoi/${par.id}">${esc(F.displayName(par))}</a>${mother ? ` · ${esc(mother.role === 'Chồng' ? 'Ông' : 'Bà')} ${esc(mother.name)}` : ''}` : '')}
           ${kv('Sinh', esc(F.birthText(p)))}
           ${kv('Kỵ nhật (âm lịch)', !p.alive ? `${esc(F.deathText(p))}${nx ? `<div class="tiny muted">Lần tới: ${WEEKDAY[nx.date.getDay()]}, ${fmtDate(nx.date)} — còn ${nx.days} ngày</div>` : ''}` : '')}
-          ${kv('Ghi chú', esc(p.deathNote))}
+          ${kv('An táng · ghi chú', esc(p.deathNote))}
           ${kv('Xuất giá', esc(p.marriedTo))}
           ${can.member() ? kv('Ngày sinh', esc(pv.birthDate)) + kv('Điện thoại', pv.phone ? `<a href="tel:${esc(pv.phone)}">${esc(pv.phone)}</a>` : '') + kv('Địa chỉ', esc(pv.address)) + kv('Email', esc(pv.email)) : ''}
         </div>
@@ -373,9 +373,9 @@ function spouseProfile(el, q, pid, key) {
           ${kv('Năm sinh', s.birthYear ? esc(`Năm ${canChiYear(+s.birthYear)} (${s.birthYear})`) : '')}
           ${kv('Quê / họ gốc', esc(s.origin))}
           ${kv('Cha mẹ ruột', esc(s.parents))}
-          ${kv('Ngày mất', s.alive === false ? esc(F.deathText(s)) : '')}
+          ${kv('Ngày mất', s.alive === false && (s.death?.date || s.death?.ly) ? esc(F.deathText(s)) : '')}
           ${kv('Ngày giỗ (âm lịch)', s.alive === false && s.death?.ld ? `${esc(F.lunarText(s.death))}${nx ? `<div class="tiny muted">Lần tới: ${WEEKDAY[nx.date.getDay()]}, ${fmtDate(nx.date)} — còn ${nx.days} ngày</div>` : ''}` : '')}
-          ${kv('Ghi chú', esc(s.deathNote))}
+          ${kv('An táng · ghi chú', esc(s.deathNote))}
           ${can.member() ? kv('Điện thoại', pv.phone ? `<a href="tel:${esc(pv.phone)}">${esc(pv.phone)}</a>` : '') + kv('Địa chỉ', esc(pv.address)) : ''}
         </div>
       </div>
@@ -473,9 +473,20 @@ function phaKy(el) {
 
 // ---------------- Khởi động ----------------
 let shellBuilt = false;
+// Màn hình chờ: giữ ít nhất 1,6 giây cho kịp xem câu đối, rồi mờ dần
+function hideSplash() {
+  const sp = document.getElementById('splash'); if (!sp || sp.dataset.done) return;
+  sp.dataset.done = '1';
+  const wait = Math.max(0, 1600 - (Date.now() - (window.__splashAt || 0)));
+  setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 800); }, wait);
+}
+function rememberBrand() {
+  const s = state.settings;
+  try { localStorage.setItem('gp-brand', JSON.stringify({ name: s.familyName, place: [s.placeOld || s.place, s.tagline].filter(Boolean).join(' · '), left: s.cauDoiTrai, right: s.cauDoiPhai })); } catch (e) { /* */ }
+}
 onChange(() => {
   F.invalidate();
-  if (!shellBuilt) { shell(); shellBuilt = true; }
+  if (!shellBuilt) { shell(); shellBuilt = true; rememberBrand(); hideSplash(); }
   else refreshChrome();
   const { path } = parseHash();
   // Không vẽ lại khi đang gõ trong biểu mẫu
@@ -484,6 +495,6 @@ onChange(() => {
 });
 window.addEventListener('hashchange', route);
 init().catch((e) => {
-  console.error(e);
+  console.error(e); hideSplash();
   $('#app').innerHTML = `<div style="padding:40px;max-width:640px;margin:auto" class="card pad"><h2>Không kết nối được dữ liệu</h2><p>${esc(e.message)}</p><p class="small muted">Kiểm tra lại cấu hình Firebase trong js/config.js.</p></div>`;
 });
