@@ -373,7 +373,8 @@ body.form-only .content{padding-bottom:40px}
   --tx:34.5%;--ty:27%;--tw:31%;--th:8.5%;--cy:22%;--ch:45%;--cw:8%;--cl:8.8%;--cr:83.2%;--my:46%;--mh:28%;--tfs:4cqw;--cfs:2.35cqw;--mfs:1.35cqw}
 @media (orientation:portrait){.sp-art{width:min(100vw,56.25vh);aspect-ratio:9/16;background-image:url(img/man-hinh-mo-doc.webp);
   --tx:30%;--ty:21.5%;--tw:40%;--th:7%;--cy:34.5%;--ch:29%;--cw:9%;--cl:11.5%;--cr:79.5%;--my:36%;--mh:30%;--tfs:7.5cqw;--cfs:4cqw;--mfs:3cqw}}
-.sp-ttl{position:absolute;left:var(--tx);top:var(--ty);width:var(--tw);height:var(--th);display:flex;align-items:center;justify-content:center}
+.sp-ttl{position:absolute;left:var(--tx);top:var(--ty);width:var(--tw);height:var(--th)}
+.sp-ttl b{position:absolute;inset:0}
 .sp-ttl b{font-family:'Dancing Script',var(--serif);font-size:var(--tfs);font-weight:700;color:#FBE3A6;text-shadow:0 2px 0 #5E0E0C,0 0 14px rgba(255,210,120,.45);white-space:nowrap;animation:dc-fade .9s .2s ease both}
 .sp-cd{position:absolute;top:var(--cy);height:var(--ch);width:var(--cw);display:flex;justify-content:center}
 .sp-cl{left:var(--cl)}.sp-cr{left:var(--cr)}
@@ -422,8 +423,13 @@ body.form-only .content{padding-bottom:40px}
 /* Phả đồ dùng ảnh nền tranh */
 .dc-sheet.ps-img{position:relative;background:#7E1A17;padding:0;overflow:hidden}
 .ps-bg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ps-ttl{position:absolute;display:flex;align-items:center;justify-content:center;font-family:'Dancing Script',var(--serif);font-weight:700;color:#FBE3A6;text-shadow:0 2px 0 #5E0E0C;white-space:nowrap}
+.ps-ttl{position:absolute;font-family:'Dancing Script',var(--serif);font-weight:700;color:#FBE3A6;text-shadow:0 2px 0 #5E0E0C;white-space:nowrap}
 .ps-cd{position:absolute;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;font-family:'Dancing Script',var(--serif);font-weight:700;color:#9B1C17;line-height:1}
 .ps-sub{position:absolute;left:0;right:0;text-align:center;font-family:var(--serif);color:#7A4E12;letter-spacing:.3px}
 .dc-sheet.ps-img .dc-body,.dc-sheet.ps-img .dc-foot{position:absolute}
 .dc-sheet.ps-img .dc-foot{left:0;right:0;text-align:center;font-family:var(--serif);color:#7A4E12;background:none}
+.credit{padding:5px 26px;font-size:11.5px;color:#8A6A3A;text-align:right;border-bottom:1px solid rgba(185,140,70,.18);background:rgba(255,250,236,.6)}
+.credit b{font-weight:600;color:#7A4E12}
+@media (max-width:700px){.credit{padding:4px 14px;font-size:10.5px;text-align:center}}
+@media print{.credit{display:none}}
+body.form-only .credit{display:block}

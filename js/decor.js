@@ -145,3 +145,27 @@ export function decoratedSheet({ w, h, title, subtitle = '', left = '', right = 
   </div>`;
   return { html, area };
 }
+
+/** Uốn chữ theo cung vòm (giữa cao, hai đầu thấp) cho băng tên. Đo từng chữ cái rồi xếp lên cung tròn. */
+export function curveText(el, sag = 0.1) {
+  if (!el) return;
+  const txt = (el.dataset.text ?? el.textContent).normalize('NFC');
+  el.dataset.text = txt;
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W) return;
+  el.style.position = el.style.position || 'absolute';
+  el.innerHTML = [...txt].map((c) => `<span style="display:inline-block;white-space:pre">${c.replace(/[<>&]/g, '')}</span>`).join('');
+  const spans = [...el.children];
+  const ws = spans.map((s) => s.getBoundingClientRect().width / (el.getBoundingClientRect().width / W || 1));
+  const fs = parseFloat(getComputedStyle(el).fontSize) || 20;
+  const total = ws.reduce((a, b) => a + b, 0);
+  const s = sag * W, R = (W * W / 4 + s * s) / (2 * s);
+  const maxDrop = R * (1 - Math.cos(total / 2 / R));
+  const base = (H - fs * 1.25) / 2 - maxDrop / 2 + maxDrop * 0.1 - H * 0.06;
+  let x = -total / 2;
+  spans.forEach((sp, i) => {
+    const mid = x + ws[i] / 2, th = mid / R;
+    sp.style.cssText = `position:absolute;white-space:pre;line-height:1.25;left:${W / 2 + R * Math.sin(th) - ws[i] / 2}px;top:${base + R * (1 - Math.cos(th))}px;transform:rotate(${th}rad);transform-origin:50% 60%`;
+    x += ws[i];
+  });
+}

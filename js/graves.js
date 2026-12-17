@@ -83,7 +83,7 @@ const M = { q: '', sel: null };
 export async function renderGraveMap(el) {
   if (!can.seeGraves()) return locked(el);
   const missing = [...state.people.values()].filter((p) => !p.alive && !state.graves.some((g) => (g.personIds || []).includes(p.id)));
-  el.innerHTML = pageHead('Bản đồ mộ phần', 'Vị trí và hình ảnh mộ các cụ — để con cháu đi tảo mộ không quên, không sót.',
+  el.innerHTML = pageHead('Bản đồ mộ phần', '',
     `<a class="btn" href="#/chap-ma">${icon('incense', 18)}Lộ trình Chạp mả</a>${can.member() ? `<a class="btn primary" href="#/mo-phan/ghim">${icon('pin', 18)}Ghim mộ mới</a>` : ''}`) + `
   <div class="map-wrap"><div id="map"></div>
     <div class="map-side" id="mside"></div></div>`;
@@ -291,7 +291,7 @@ export async function renderChapMa(el) {
   gs.forEach((g) => (areas[g.area || 'Khu khác'] ||= []).push(g));
   const missing = [...state.people.values()].filter((p) => !p.alive && !gs.some((g) => (g.personIds || []).includes(p.id)));
   const pct = gs.length ? Math.round((done.size / gs.length) * 100) : 0;
-  el.innerHTML = '<div id="cm">' + pageHead('Chạp mả · tảo mộ', `Danh sách mộ theo xứ đồng. Ai dọn xong mộ nào thì đánh dấu để cả nhà biết, không sót mộ nào.`) + `
+  el.innerHTML = '<div id="cm">' + pageHead('Chạp mả · tảo mộ', '') + `
   <div class="hero" style="padding:22px 26px;margin-bottom:18px"><div class="eyebrow">Mùa Chạp mả năm ${esc(season.split('-')[1])}</div>
     <h1 style="font-size:40px">Đã viếng ${done.size} / ${gs.length} mộ</h1>
     <div class="progress" style="margin-top:12px;background:rgba(0,0,0,.25)"><i style="width:${pct}%"></i></div>

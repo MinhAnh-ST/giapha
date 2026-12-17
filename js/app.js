@@ -95,6 +95,7 @@ function shell() {
         </div>
         <div class="user-chip" id="user-chip"></div>
       </header>
+      <div class="credit">Phần mềm do <b>Cty TNHH Kỹ thuật - Khoa học Minh Anh</b> thực hiện · © 2026</div>
       <main id="view" class="content"></main>
     </div>
   </div>
@@ -426,7 +427,7 @@ export const pickId = (v) => { const m = String(v || '').match(/#([\w-]+)\s*$/);
 
 function xungHo(el, q) {
   const a = q.a && F.person(q.a), b = q.b && F.person(q.b);
-  el.innerHTML = pageHead('Tra cứu xưng hô', 'Chọn hai người trong phả để biết gọi nhau thế nào theo vai vế (cách gọi miền Trung). Vai vế tính theo ngành: con nhà anh dù ít tuổi vẫn là “anh/chị”.') + `
+  el.innerHTML = pageHead('Tra cứu xưng hô', '') + `
   <div class="grid2" style="align-items:start">
     <div class="card pad stack">
       <label class="f">Tôi là<input list="dl-people" id="xa" placeholder="Gõ tên…" value="${a ? esc(pickLabel(a)) : ''}"></label>
@@ -435,11 +436,7 @@ function xungHo(el, q) {
       <div class="tiny muted">Gõ vài chữ của tên rồi chọn trong danh sách gợi ý.</div>
     </div>
     <div id="xres"></div>
-  </div>
-  <div class="card pad" style="margin-top:18px"><h3>Cách gọi bậc trên — dưới (miền Trung)</h3>
-    <div class="small" style="line-height:1.9">Cha mẹ → Ông bà nội → <b>Ông bà cố</b> → <b>Ông bà sơ</b> (từ đời thứ năm trở lên gọi chung là tổ).<br>
-    Con → Cháu nội → Chắt → Chít.<br>Anh/em của cha: lớn hơn cha gọi <b>Bác</b>, nhỏ hơn gọi <b>Chú</b>; chị em gái của cha gọi <b>Cô</b>. Hàng ông thường gọi theo thứ: “Ông Năm”, “Bà Sáu”.</div>
-    <div class="tiny muted" style="margin-top:8px">Mỗi làng có thể gọi khác đôi chút — kết quả chỉ để tham khảo.</div></div>`;
+  </div>`;
   const run = () => {
     const ia = pickId($('#xa').value), ib = pickId($('#xb').value);
     const box = $('#xres');

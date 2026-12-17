@@ -119,8 +119,7 @@ export function renderTree(el, q = {}) {
   }
   const branches = [...new Set([...state.people.values()].map((p) => F.branchOf(p.id)).filter(Boolean))];
   el.innerHTML = `
-  <div class="page-h" style="margin-bottom:12px"><h1>Phả đồ</h1><div class="orn"><i></i><b></b><i></i></div>
-    <p class="small hide-m">Bấm vào một người để xem${can.edit() ? ', sửa, thêm con' : ''}. Kéo để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to / thu nhỏ.</p></div>
+  <div class="page-h" style="margin-bottom:12px"><h1>Phả đồ</h1><div class="orn"><i></i><b></b><i></i></div></div>
   <div class="tree-tools">
     <button class="chip ${!T.branch ? 'on' : ''}" data-br="">Toàn tộc · ${state.people.size} người</button>
     ${branches.map((b) => `<button class="chip ${T.branch === b ? 'on' : ''}" data-br="${esc(b)}">${esc(b)}</button>`).join('')}

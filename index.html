@@ -42,6 +42,23 @@
     }
   } catch (e) {}
   window.__splashAt = Date.now();
+  // Uốn chữ "Gia Phả ..." theo cung của băng tên
+  (function () {
+    var el = document.querySelector('#splash .sp-ttl b'); if (!el) return;
+    var bend = function () {
+      var t = (el.getAttribute('data-text') || el.textContent).normalize('NFC'); el.setAttribute('data-text', t);
+      var W = el.clientWidth, H = el.clientHeight; if (!W) return;
+      el.innerHTML = ''; var sp = [], ws = [], tot = 0;
+      Array.from(t).forEach(function (c) { var s = document.createElement('span'); s.style.cssText = 'display:inline-block;white-space:pre'; s.textContent = c; el.appendChild(s); sp.push(s); });
+      sp.forEach(function (s) { var w = s.getBoundingClientRect().width; ws.push(w); tot += w; });
+      var fs = parseFloat(getComputedStyle(el).fontSize) || 20, g = 0.1 * W, R = (W * W / 4 + g * g) / (2 * g);
+      var md = R * (1 - Math.cos(tot / 2 / R)), base = (H - fs * 1.25) / 2 - md / 2 + md * 0.1 - H * 0.06, x = -tot / 2;
+      sp.forEach(function (s, i) { var th = (x + ws[i] / 2) / R;
+        s.style.cssText = 'position:absolute;white-space:pre;line-height:1.25;left:' + (W / 2 + R * Math.sin(th) - ws[i] / 2) + 'px;top:' + (base + R * (1 - Math.cos(th))) + 'px;transform:rotate(' + th + 'rad);transform-origin:50% 60%';
+        x += ws[i]; });
+    };
+    bend(); if (document.fonts) document.fonts.ready.then(bend); window.addEventListener('resize', bend);
+  })();
 </script>
 <div id="app"></div>
 <noscript>Trang gia phả cần bật JavaScript.</noscript>

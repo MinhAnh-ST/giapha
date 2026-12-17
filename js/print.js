@@ -5,7 +5,7 @@ import { esc, $, icon, toast, loadScript, download } from './util.js';
 import { pageHead, personDatalist, pickId, pickLabel } from './app.js';
 import { computeLayout, stageHTML } from './tree.js';
 import { qrSvg } from './admin.js';
-import { decoratedSheet } from './decor.js';
+import { decoratedSheet, curveText } from './decor.js';
 
 const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3' };
 const PAPER = { A3: [1500, 1040, 'A3'], A2: [2120, 1500, 'A2'], A1: [3000, 2120, 'A1'], A0: [4240, 3000, 'A0'] };
@@ -20,7 +20,7 @@ export function renderPrint(el) {
   if (!P.to) P.to = mg;
   if (P.from === null) P.from = F.minGen();
   const gr = F.genRange();
-  el.innerHTML = `<div class="no-print">${pageHead('In phả đồ', 'Chọn phái và số đời rồi bấm In (chọn “Lưu thành PDF” để có file) hoặc tải ảnh PNG. Giấy khổ A3 ngang là đẹp nhất để treo trong ngày họp họ, Chạp mả.')}
+  el.innerHTML = `<div class="no-print">${pageHead('In phả đồ', '')}
     <div class="card pad row" style="margin-bottom:16px">
       <select class="inp" style="width:auto" id="pb" aria-label="Phái"><option value="">Toàn tộc</option>${branches.map((b) => `<option ${P.branch === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
       <label class="small">Từ <select class="inp" style="width:auto" id="pf">${gr.map((g) => `<option value="${g}" ${P.from === g ? 'selected' : ''}>${F.genLabel(g)}</option>`).join('')}</select></label>
@@ -49,15 +49,17 @@ export function renderPrint(el) {
     let L;
     if (P.orient === 'auto') { const a = lay(false), b = lay(true); L = fitK(b) > fitK(a) * 1.15 ? b : a; } else L = lay(P.orient === 'h');
     const k = fitK(L);
-    $('#pwarn').innerHTML = k < 0.5 ? `<div class="note warn" style="margin-bottom:12px">Chữ trên bản in sẽ khá nhỏ (${Math.round(k * 100)}%). Nên chọn khổ giấy lớn hơn (tiệm in khổ lớn in được A1, A0), in riêng từng phái hoặc giới hạn số đời.</div>` : '';
+    $('#pwarn').innerHTML = '';
     const tree = `<div style="position:relative;width:${L.width * k}px;height:${L.height * k}px"><div class="stage" style="width:${L.width}px;height:${L.height}px;transform:scale(${k})">${stageHTML(L, { spouses: P.spouses, compact: true, line: L.H, meta: P.meta ? undefined : '' })}</div></div>`;
     const sheet = decoratedSheet({
       w: s.w, h: s.h, title: 'Gia Phả ' + (s2.familyName || ''),
       subtitle: `${s2.placeOld || s2.place} · Thủy tổ ${String(s2.founder || '').replace(/^Ngài\s+/, '')}${P.branch ? ' · ' + P.branch : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}`,
       left: s2.cauDoiTrai, right: s2.cauDoiPhai, body: tree,
-      footer: `${state.people.size} người trong phả · In ngày ${new Date().toLocaleDateString('vi-VN')}`,
+      footer: `${state.people.size} người trong phả`,
     });
     $('#pscale').innerHTML = sheet.html;
+    const bend = () => curveText(document.querySelector('#sheet .ps-ttl'));
+    bend(); document.fonts?.ready.then(bend);
     fit();
   };
   const fit = () => { const w = $('#pwrap')?.clientWidth || SHEET.w; const sc = Math.min(1, w / SHEET.w); $('#pscale').style.transform = `scale(${sc})`; $('#pwrap').style.height = SHEET.h * sc + 'px'; };
@@ -90,7 +92,7 @@ export async function renderQR(el, q) {
   const url = pid ? base + '#/nguoi/' + pid : base;
   const s = state.settings;
   const p = pid && F.person(pid);
-  el.innerHTML = `<div class="no-print">${pageHead('Thẻ mã QR', 'In thẻ treo ở từ đường hoặc dán trên bia: ai quét cũng mở được gia phả (bản công khai). Có thể tạo mã riêng dẫn thẳng tới hồ sơ một người.')}
+  el.innerHTML = `<div class="no-print">${pageHead('Thẻ mã QR', '')}
     <div class="card pad row" style="margin-bottom:18px">
       <label class="f" style="flex:1;min-width:240px">Mã riêng cho một người (để trống = cả gia phả)<input list="dl-people" id="qp" value="${p ? esc(pickLabel(p)) : ''}" placeholder="Gõ tên…"></label>${personDatalist()}
       <button class="btn" id="qsvg" style="align-self:end">${icon('download', 18)}Tải mã QR (SVG)</button>
