@@ -1,3 +1,5 @@
+> **Chạy cho nhiều dòng họ trên VPS của công ty** (một code, mỗi họ một Firebase riêng): xem file **HUONG-DAN-VPS.md**.
+
 # Gia phả online — miễn phí, chạy trên GitHub Pages + Firebase
 
 Trang gia phả cho dòng họ: phả đồ, hồ sơ từng người, lịch giỗ âm lịch, tra cứu xưng hô,

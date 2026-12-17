@@ -32,7 +32,9 @@
 <script>
   // Lấy tên họ, câu đối đã lưu từ lần mở trước để màn hình chờ hiện đúng dòng họ
   try {
-    var b = JSON.parse(localStorage.getItem('gp-brand') || 'null');
+    var seg = location.pathname.split('/').filter(Boolean)[0] || '';
+    var slug = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(seg) && ['assets', 'js', 'quan-ly'].indexOf(seg) < 0 ? seg : '';
+    var b = JSON.parse(localStorage.getItem('gp-brand' + (slug ? '-' + slug : '')) || 'null');
     if (b) {
       var q = function (s) { return document.querySelector(s); };
       if (b.name) q('#splash .sp-ttl b').textContent = 'Gia Phả ' + b.name;
@@ -62,6 +64,6 @@
 </script>
 <div id="app"></div>
 <noscript>Trang gia phả cần bật JavaScript.</noscript>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/boot.js"></script>
 </body>
 </html>

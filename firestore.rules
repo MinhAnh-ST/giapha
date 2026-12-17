@@ -61,5 +61,21 @@ service cloud.firestore {
     match /visits/{id} {
       allow read, write: if isMember();
     }
+    // Lượt truy cập: ai mở gia phả cũng được cộng đúng 1, chỉ admin xem số liệu
+    function plusOneOrSame(field) {
+      return request.resource.data.get(field, 0) == (resource == null ? 0 : resource.data.get(field, 0))
+          || request.resource.data.get(field, 0) == (resource == null ? 0 : resource.data.get(field, 0)) + 1;
+    }
+    match /stats/{id} {
+      allow read: if isAdmin();
+      allow create, update: if request.resource.data.keys().hasOnly(['day', 'views', 'members'])
+                            && plusOneOrSame('views') && plusOneOrSame('members')
+                            && (request.resource.data.get('members', 0) == (resource == null ? 0 : resource.data.get('members', 0)) || isMember());
+    }
+    // Người đăng nhập xem gần đây (mỗi người tự ghi của mình)
+    match /seen/{email} {
+      allow read: if isAdmin();
+      allow write: if signedIn() && request.auth.token.email.lower() == email;
+    }
   }
 }

@@ -72,7 +72,7 @@ async function fbLoad() {
         try { const m = await f.getDoc(f.doc(fb.db, 'members', state.user.email)); if (m.exists()) state.role = m.data().role || 'member'; } catch (e) { /* chưa được cấp quyền */ }
       }
       await fbReadAll();
-      if (first) { first = false; res(); } else emit();
+      if (first) { first = false; res(); } else { emit(); hitVisit(); }
     });
   });
 }
@@ -113,6 +113,56 @@ export async function init() {
   if (state.mode === 'demo') { demoLoad(); state.role = demo.role; state.user = demo.role ? { name: 'Tài khoản demo', email: 'demo@example.com' } : null; applyDemo(); }
   else await fbLoad();
   state.ready = true; emit();
+  setTimeout(hitVisit, 1500);
+}
+
+// ---------------- Lượt truy cập ----------------
+// Mỗi máy chỉ tính 1 lượt mỗi ngày. stats/dYYYYMMDD {day, views, members}, stats/total {views}; seen/{email} người đăng nhập xem gần nhất.
+const dayKey = (d = new Date()) => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+const lsKey = () => 'gp-hit-' + (FIREBASE.projectId || 'demo');
+export async function hitVisit() {
+  const day = dayKey();
+  let mark = {};
+  try { mark = JSON.parse(localStorage.getItem(lsKey()) || '{}'); } catch (e) { /* */ }
+  if (mark.day !== day) mark = { day };
+  const email = state.user?.email || '';
+  const newView = !mark.v, newMember = !!email && can.member() && !mark['m:' + email];
+  if (!newView && !newMember) return;
+  try {
+    if (state.mode === 'demo') {
+      demo.stats = demo.stats || {}; const d = demo.stats[day] = demo.stats[day] || { day, views: 0, members: 0 };
+      if (newView) d.views++; if (newMember) d.members++;
+      if (newMember) { demo.seen = demo.seen || {}; demo.seen[email] = { email, name: state.user.name, at: Date.now(), count: (demo.seen[email]?.count || 0) + 1 }; }
+      demoSave();
+    } else {
+      const { f, db } = fb;
+      const inc = f.increment(1);
+      if (newView || newMember) await f.setDoc(f.doc(db, 'stats', 'd' + day), { day, ...(newView ? { views: inc } : {}), ...(newMember ? { members: inc } : {}) }, { merge: true });
+      if (newView) await f.setDoc(f.doc(db, 'stats', 'total'), { views: inc }, { merge: true });
+      if (newMember) await f.setDoc(f.doc(db, 'seen', email), { email, name: state.user.name || '', at: Date.now(), count: inc }, { merge: true });
+    }
+    if (newView) mark.v = 1; if (newMember) mark['m:' + email] = 1;
+    localStorage.setItem(lsKey(), JSON.stringify(mark));
+  } catch (e) { /* chưa cập nhật quy tắc bảo mật: bỏ qua, không ảnh hưởng xem gia phả */ }
+}
+// Dành cho admin: lượt xem 30 ngày gần nhất, tổng, người đăng nhập gần đây
+export async function readStats() {
+  const days = [...Array(30)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return dayKey(d); });
+  if (state.mode === 'demo') {
+    demo.stats = demo.stats || {};
+    // dữ liệu minh họa cho bản demo
+    days.forEach((k, i) => { if (!demo.stats[k]) demo.stats[k] = { day: k, views: Math.round(6 + 8 * Math.abs(Math.sin(i * 1.7)) + (i % 7 === 0 ? 14 : 0)), members: Math.round(2 + 3 * Math.abs(Math.cos(i))) }; });
+    demoSave();
+    const seen = Object.values(demo.seen || { a: { email: 'demo@example.com', name: 'Tài khoản demo', at: Date.now(), count: 3 } });
+    const total = Object.values(demo.stats).reduce((a, b) => a + (b.views || 0), 0);
+    return { days: days.map((k) => demo.stats[k]), total, seen };
+  }
+  const { f, db } = fb;
+  const snap = await f.getDocs(f.query(f.collection(db, 'stats'), f.where('day', '>=', days[0])));
+  const map = Object.fromEntries(snap.docs.map((d) => [d.data().day, d.data()]));
+  const tot = await f.getDoc(f.doc(db, 'stats', 'total'));
+  const seen = (await f.getDocs(f.query(f.collection(db, 'seen'), f.orderBy('at', 'desc'), f.limit(30)))).docs.map((d) => d.data());
+  return { days: days.map((k) => map[k] || { day: k, views: 0, members: 0 }), total: tot.exists() ? tot.data().views || 0 : 0, seen };
 }
 
 export async function signIn() {

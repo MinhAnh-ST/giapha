@@ -7,6 +7,9 @@ import { renderGraveMap, renderGrave, renderGravePin, renderChapMa } from './gra
 import { renderAdmin, editPerson, editSpouse } from './admin.js';
 import { renderKhaiBao } from './form.js';
 import { renderPrint, renderQR } from './print.js';
+import { tenant } from './boot.js';
+// Khóa lưu tên họ cho màn hình mở trang — tính giống hệt đoạn script trong index.html
+const brandKey = () => { const seg = location.pathname.split('/').filter(Boolean)[0] || ''; return 'gp-brand' + (/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(seg) && !['assets', 'js', 'quan-ly'].includes(seg) ? '-' + seg : ''); };
 
 // ---------------- Định tuyến ----------------
 const routes = [
@@ -479,7 +482,7 @@ function hideSplash() {
 }
 function rememberBrand() {
   const s = state.settings;
-  try { localStorage.setItem('gp-brand', JSON.stringify({ name: s.familyName, place: [s.placeOld || s.place, s.tagline].filter(Boolean).join(' · '), left: s.cauDoiTrai, right: s.cauDoiPhai })); } catch (e) { /* */ }
+  try { localStorage.setItem(brandKey(), JSON.stringify({ name: s.familyName, place: [s.placeOld || s.place, s.tagline].filter(Boolean).join(' · '), left: s.cauDoiTrai, right: s.cauDoiPhai })); } catch (e) { /* */ }
 }
 onChange(() => {
   F.invalidate();

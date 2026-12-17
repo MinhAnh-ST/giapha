@@ -1,5 +1,5 @@
 // Quản trị: sửa người, duyệt phiếu, link mời, phân quyền, cài đặt, nhập/xuất dữ liệu, nhật ký
-import { state, can, savePerson, saveSettings, saveGrave, submissions, invites, members, log, listLog, exportAll, importAll, bulkPeople, newId, compressImage, chunkSizes } from './store.js';
+import { readStats, state, can, savePerson, saveSettings, saveGrave, submissions, invites, members, log, listLog, exportAll, importAll, bulkPeople, newId, compressImage, chunkSizes } from './store.js';
 import { CLOUDINARY, DEFAULT_SETTINGS } from './config.js';
 import * as F from './family.js';
 import { esc, $, $$, icon, toast, modal, closeModal, confirmBox, formData, download, copyText, ago, loadScript } from './util.js';
@@ -296,16 +296,16 @@ export function editSpouse(p, key) {
 function isDescendant(id, ancestorId) { let p = F.person(id); while (p) { if (p.parentId === ancestorId) return true; p = F.parentOf(p); } return false; }
 
 // ---------------- Trang quản trị ----------------
-const TABS = [['pending', 'Phiếu chờ duyệt', 'form'], ['invites', 'Link mời khai báo', 'link'], ['members', 'Phân quyền', 'users'], ['settings', 'Cài đặt dòng họ', 'settings'], ['data', 'Nhập / xuất dữ liệu', 'download'], ['log', 'Nhật ký', 'history']];
+const TABS = [['pending', 'Phiếu chờ duyệt', 'form'], ['invites', 'Link mời khai báo', 'link'], ['members', 'Phân quyền', 'users'], ['settings', 'Cài đặt dòng họ', 'settings'], ['data', 'Nhập / xuất dữ liệu', 'download'], ['stats', 'Lượt truy cập', 'chart'], ['log', 'Nhật ký', 'history']];
 export function renderAdmin(el, q, tab = 'pending') {
   if (!can.edit()) {
     el.innerHTML = pageHead('Quản trị') + `<div class="card pad">Trang này dành cho trưởng tộc và người được giao biên tập. ${state.user ? 'Tài khoản của bạn chưa được cấp quyền — nhờ admin thêm email <b>' + esc(state.user.email) + '</b>.' : 'Vui lòng đăng nhập.'}</div>`;
     return;
   }
   el.innerHTML = pageHead('Quản trị', 'Duyệt phiếu con cháu gửi, tạo link mời, phân quyền và cài đặt.') +
-    `<div class="row" style="margin-bottom:16px">${TABS.filter(([k]) => can.admin() || !['members', 'settings'].includes(k)).map(([k, l, i]) => `<a class="chip ${tab === k ? 'on' : ''}" href="#/quan-tri/${k}" style="height:38px">${icon(i, 16)}${l}</a>`).join('')}</div><div id="tab"></div>`;
+    `<div class="row" style="margin-bottom:16px">${TABS.filter(([k]) => can.admin() || !['members', 'settings', 'stats'].includes(k)).map(([k, l, i]) => `<a class="chip ${tab === k ? 'on' : ''}" href="#/quan-tri/${k}" style="height:38px">${icon(i, 16)}${l}</a>`).join('')}</div><div id="tab"></div>`;
   const box = $('#tab', el);
-  ({ pending: tabPending, invites: tabInvites, members: tabMembers, settings: tabSettings, data: tabData, log: tabLog }[tab] || tabPending)(box);
+  ({ pending: tabPending, invites: tabInvites, members: tabMembers, settings: tabSettings, data: tabData, stats: tabStats, log: tabLog }[tab] || tabPending)(box);
 }
 
 // --- Phiếu chờ duyệt
@@ -722,4 +722,29 @@ async function tabLog(box) {
   box.innerHTML = `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Lúc</th><th>Ai</th><th>Làm gì</th><th>Đối tượng</th></tr></thead><tbody>
     ${list.slice(0, 200).map((l) => `<tr><td class="small">${ago(l.createdAt)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td><td>${esc(l.target)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có thay đổi nào</td></tr>'}
   </tbody></table></div></div>`;
+}
+
+// --- Lượt truy cập (chỉ admin)
+async function tabStats(box) {
+  if (!can.admin()) { box.innerHTML = '<div class="note">Chỉ trưởng tộc (admin) xem được mục này.</div>'; return; }
+  box.innerHTML = '<div class="empty">Đang tải…</div>';
+  let s;
+  try { s = await readStats(); } catch (e) {
+    box.innerHTML = `<div class="note warn">Chưa đọc được số liệu. Cần cập nhật <b>quy tắc bảo mật</b> mới (file firestore.rules) trong Firebase Console → Firestore → Rules.<div class="tiny muted">${esc(e.code || e.message)}</div></div>`;
+    return;
+  }
+  const d = s.days, sum = (arr, k = 'views') => arr.reduce((a, x) => a + (x[k] || 0), 0);
+  const today = d[d.length - 1], max = Math.max(1, ...d.map((x) => x.views || 0));
+  const lbl = (k) => k.slice(6, 8) + '/' + k.slice(4, 6);
+  box.innerHTML = `<div class="st-tiles">
+      ${[['Hôm nay', today.views || 0, (today.members || 0) + ' người đăng nhập'], ['7 ngày qua', sum(d.slice(-7)), sum(d.slice(-7), 'members') + ' lượt thành viên'], ['30 ngày qua', sum(d), sum(d, 'members') + ' lượt thành viên'], ['Tổng cộng', Math.max(s.total, sum(d)), 'từ khi bắt đầu đếm']]
+        .map(([t, n, sub]) => `<div class="card pad st-tile"><div class="small muted">${t}</div><b>${n.toLocaleString('vi-VN')}</b><div class="tiny muted">${sub}</div></div>`).join('')}
+    </div>
+    <div class="card pad" style="margin-top:14px"><h3 style="margin-top:0">Lượt xem 30 ngày gần nhất</h3>
+      <div class="st-chart">${d.map((x) => `<div class="st-col" title="${lbl(x.day)}: ${x.views || 0} lượt xem, ${x.members || 0} thành viên"><i style="height:${Math.round(((x.views || 0) / max) * 100)}%"><span>${(x.views || 0) || ''}</span><em style="height:${x.views ? Math.round(((x.members || 0) / x.views) * 100) : 0}%"></em></i></div>`).join('')}</div>
+      <div class="st-axis"><span>${lbl(d[0].day)}</span><span>${lbl(d[14].day)}</span><span>Hôm nay</span></div>
+      <div class="tiny muted" style="margin-top:6px"><span class="st-key v"></span> lượt xem (mỗi máy tính 1 lượt/ngày) &nbsp; <span class="st-key m"></span> trong đó thành viên đăng nhập</div></div>
+    <div class="card" style="margin-top:14px"><h3 style="margin:0;padding:16px 18px 10px">Thành viên xem gần đây</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Người xem</th><th>Email</th><th>Lần gần nhất</th><th>Số ngày đã xem</th></tr></thead><tbody>
+      ${s.seen.map((x) => `<tr><td>${esc(x.name || '')}</td><td class="small">${esc(x.email || '')}</td><td class="small">${ago(x.at)}</td><td>${x.count || 1}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Chưa có ai đăng nhập xem.</td></tr>'}
+    </tbody></table></div></div>`;
 }
