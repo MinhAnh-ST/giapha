@@ -169,7 +169,11 @@ export async function signIn() {
   if (state.mode === 'demo') return demoSetRole('admin');
   const { a, auth } = fb;
   const prov = new a.GoogleAuthProvider();
-  try { await a.signInWithPopup(auth, prov); } catch (e) { await a.signInWithRedirect(auth, prov); }
+  prov.setCustomParameters({ prompt: 'select_account' }); // luôn hỏi chọn tài khoản Google, không tự vào tài khoản cũ
+  try { await a.signInWithPopup(auth, prov); } catch (e) {
+    // Chỉ chuyển sang kiểu chuyển trang khi trình duyệt chặn cửa sổ bật lên; người dùng tự đóng thì thôi
+    if (e?.code === 'auth/popup-blocked' || e?.code === 'auth/operation-not-supported-in-this-environment') await a.signInWithRedirect(auth, prov);
+  }
 }
 export async function signOut() {
   if (state.mode === 'demo') return demoSetRole('');
