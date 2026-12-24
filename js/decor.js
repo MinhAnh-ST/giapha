@@ -169,3 +169,18 @@ export function curveText(el, sag = 0.1) {
     x += ws[i];
   });
 }
+
+/** Khung gọn: viền hồi văn mảnh, tên họ ở trên — dành tối đa chỗ cho cây để chữ to, dễ đọc. */
+export function simpleSheet({ w, h, title, subtitle = '', footer = '', body = '' }) {
+  const X = (f) => Math.round(f * w), Y = (f) => Math.round(f * h);
+  const clean = (s) => String(s || '').replace(/[<>&]/g, '');
+  const area = { x: X(0.025), y: Y(0.105), w: X(0.95), h: Y(0.865) };
+  const fret = Math.max(8, Math.round(w / 140));
+  const html = `<div class="dc-sheet ps-simple" id="sheet" style="width:${w}px;height:${h}px;padding:${fret}px;background-image:${fretURI()};background-size:${fret}px ${fret}px">
+    <div class="ps-simple-in">
+      <div class="ps-s-title" style="top:${Y(0.012)}px;font-size:${Math.round(w * 0.026)}px">${clean(title)}</div>
+      <div class="ps-sub" style="top:${Y(0.067)}px;font-size:${Math.round(w * 0.0095)}px">${clean(subtitle)}${footer ? ' · ' + clean(footer) : ''}</div>
+      <div class="dc-body" style="left:${area.x - fret}px;top:${area.y - fret}px;width:${area.w}px;height:${area.h}px">${body}</div>
+    </div></div>`;
+  return { html, area };
+}

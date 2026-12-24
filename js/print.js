@@ -5,9 +5,9 @@ import { esc, $, icon, toast, loadScript, download } from './util.js';
 import { pageHead, personDatalist, pickId, pickLabel } from './app.js';
 import { computeLayout, stageHTML } from './tree.js';
 import { qrSvg } from './admin.js';
-import { decoratedSheet, curveText } from './decor.js';
+import { decoratedSheet, simpleSheet, curveText } from './decor.js';
 
-const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3' };
+const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3', frame: 'tranh' };
 const PAPER = { A3: [1500, 1040, 'A3'], A2: [2120, 1500, 'A2'], A1: [3000, 2120, 'A1'], A0: [4240, 3000, 'A0'] };
 let SHEET = { w: 1500, h: 1040 };
 const words = (t) => (t || '').split(/\s+/).filter(Boolean).map((w) => `<span>${esc(w)}</span>`).join('');
@@ -28,6 +28,7 @@ export function renderPrint(el) {
       <label class="chk small"><input type="checkbox" id="ps" ${P.spouses ? 'checked' : ''}>Vợ / chồng</label>
       <label class="chk small"><input type="checkbox" id="pm" ${P.meta ? 'checked' : ''}>Năm sinh · kỵ nhật</label>
       <label class="small">Khổ giấy <select class="inp" style="width:auto" id="pz">${Object.keys(PAPER).map((k) => `<option ${P.paper === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="small">Khung <select class="inp" style="width:auto" id="pk">${[['tranh', 'Tranh rồng phượng'], ['gon', 'Viền gọn (chữ to hơn)']].map(([v, l]) => `<option value="${v}" ${P.frame === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="small">Hướng cây <select class="inp" style="width:auto" id="po">${[['auto', 'Tự chọn cho vừa'], ['v', 'Dọc'], ['h', 'Ngang']].map(([v, l]) => `<option value="${v}" ${P.orient === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <span style="margin-left:auto" class="row"><button class="btn" id="png">${icon('download', 18)}Tải ảnh PNG</button><button class="btn primary" id="prt">${icon('print', 18)}In / Lưu PDF</button></span>
     </div><div id="pwarn"></div></div>
@@ -41,17 +42,18 @@ export function renderPrint(el) {
     const s = SHEET;
     const s2 = state.settings;
     // Vùng đặt cây do khung trang trí quy định
-    const probe = decoratedSheet({ w: s.w, h: s.h, title: '' });
+    const make = P.frame === 'gon' ? simpleSheet : decoratedSheet;
+    const probe = make({ w: s.w, h: s.h, title: '' });
     const aw = probe.area.w - 20, ah = probe.area.h - 10;
     const base = { roots, spouses: P.spouses, genFrom: P.from, genTo: Math.max(P.from, P.to) };
-    const lay = (h) => computeLayout(h ? { ...base, horizontal: true, dim: { cw: 124, sw: 124, h: 34, gyH: 30, gap: 3 } } : { ...base, dim: { cw: 82, sw: 76, h: 66, gy: 40, gx: 8, gap: 4 } });
-    const fitK = (L) => Math.min(1.5, aw / Math.max(1, L.width), ah / Math.max(1, L.height));
+    const lay = (h) => computeLayout(h ? { ...base, horizontal: true, dim: { cw: 186, sw: 180, h: 33, gyH: 24, gap: 2 } } : { ...base, dim: { cw: 82, sw: 76, h: 66, gy: 40, gx: 8, gap: 4 } });
+    const fitK = (L) => Math.min(1.8, aw / Math.max(1, L.width), ah / Math.max(1, L.height));
     let L;
-    if (P.orient === 'auto') { const a = lay(false), b = lay(true); L = fitK(b) > fitK(a) * 1.15 ? b : a; } else L = lay(P.orient === 'h');
+    if (P.orient === 'auto') { const a = lay(false), b = lay(true); L = fitK(b) * 13.5 >= fitK(a) * 11.5 ? b : a; } // so theo cỡ chữ thật khi in else L = lay(P.orient === 'h');
     const k = fitK(L);
     $('#pwarn').innerHTML = '';
     const tree = `<div style="position:relative;width:${L.width * k}px;height:${L.height * k}px"><div class="stage" style="width:${L.width}px;height:${L.height}px;transform:scale(${k})">${stageHTML(L, { spouses: P.spouses, compact: true, line: L.H, meta: P.meta ? undefined : '' })}</div></div>`;
-    const sheet = decoratedSheet({
+    const sheet = make({
       w: s.w, h: s.h, title: 'Gia Phả ' + (s2.familyName || ''),
       subtitle: `${s2.placeOld || s2.place} · Thủy tổ ${String(s2.founder || '').replace(/^Ngài\s+/, '')}${P.branch ? ' · ' + P.branch : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}`,
       left: s2.cauDoiTrai, right: s2.cauDoiPhai, body: tree,
@@ -65,7 +67,7 @@ export function renderPrint(el) {
   const fit = () => { const w = $('#pwrap')?.clientWidth || SHEET.w; const sc = Math.min(1, w / SHEET.w); $('#pscale').style.transform = `scale(${sc})`; $('#pwrap').style.height = SHEET.h * sc + 'px'; };
   const bind = (id, fn) => ($(id).onchange = (e) => { fn(e.target); draw(); });
   bind('#pb', (t) => (P.branch = t.value)); bind('#pf', (t) => (P.from = +t.value)); bind('#pt', (t) => (P.to = +t.value));
-  bind('#ps', (t) => (P.spouses = t.checked)); bind('#pm', (t) => (P.meta = t.checked)); bind('#po', (t) => (P.orient = t.value)); bind('#pz', (t) => (P.paper = t.value));
+  bind('#ps', (t) => (P.spouses = t.checked)); bind('#pm', (t) => (P.meta = t.checked)); bind('#po', (t) => (P.orient = t.value)); bind('#pz', (t) => (P.paper = t.value)); bind('#pk', (t) => (P.frame = t.value));
   $('#prt').onclick = () => {
     const sc = $('#pscale'); const old = sc.style.transform; sc.style.transform = 'none'; $('#pwrap').style.height = 'auto';
     const after = () => { sc.style.transform = old; fit(); window.removeEventListener('afterprint', after); };

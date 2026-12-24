@@ -59,7 +59,7 @@ function loginView() {
   shell(`<div class="card pad stack" style="max-width:440px;margin:40px auto;text-align:center"><h2>Đăng nhập</h2>
     <p class="small muted">Chỉ tài khoản của công ty được vào trang này.</p>
     <button class="btn primary" id="cs-in">Đăng nhập bằng Google</button></div>`);
-  $('#cs-in').onclick = () => fb.a.signInWithPopup(fb.auth, new fb.a.GoogleAuthProvider()).catch((e) => toast('Đăng nhập lỗi: ' + e.code, 'err'));
+  $('#cs-in').onclick = () => { const pv = new fb.a.GoogleAuthProvider(); pv.setCustomParameters({ prompt: 'select_account' }); return fb.a.signInWithPopup(fb.auth, pv).catch((e) => toast('Đăng nhập lỗi: ' + e.code, 'err')); };
 }
 function deniedView() {
   shell(`<div class="card pad stack" style="max-width:520px;margin:40px auto"><h2>Chưa có quyền</h2>
