@@ -98,7 +98,7 @@ function shell() {
         </div>
         <div class="user-chip" id="user-chip"></div>
       </header>
-      <div class="credit">Phần mềm do <b>Cty TNHH Kỹ thuật - Khoa học Minh Anh</b> thực hiện · © 2026</div>
+      <div class="credit">Phần mềm do <b>Cty TNHH Kỹ thuật - Khoa học Minh Anh</b> thực hiện · © 2026 · <span title="Phiên bản phần mềm">bản 24.12.2026</span></div>
       <main id="view" class="content"></main>
     </div>
   </div>
