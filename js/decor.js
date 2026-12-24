@@ -129,7 +129,7 @@ export function titleBanner(text, { dragons = true, cls = '' } = {}) {
 
 /** Tờ phả đồ: nền tranh (assets/img/nen-pha-do.webp, tỉ lệ khổ A) + chữ đặt lên băng tên, hai cuộn câu đối; cây ở giữa.
  *  Trả về { html, area } — area là vùng trống ở giữa (px). */
-export const SHEET_BG = 'assets/img/nen-pha-do.webp';
+export const SHEET_BG = 'assets/img/nen-pha-do-in.webp'; // bản phóng to 4704×3328 cho in khổ lớn
 export function decoratedSheet({ w, h, title, subtitle = '', left = '', right = '', body = '', footer = '' }) {
   const X = (f) => Math.round(f * w), Y = (f) => Math.round(f * h);
   const area = { x: X(0.18), y: Y(0.37), w: X(0.64), h: Y(0.485) };

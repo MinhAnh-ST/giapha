@@ -8,7 +8,8 @@ import { qrSvg } from './admin.js';
 import { decoratedSheet, simpleSheet, curveText } from './decor.js';
 
 const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3', frame: 'tranh' };
-const PAPER = { A3: [1500, 1040, 'A3'], A2: [2120, 1500, 'A2'], A1: [3000, 2120, 'A1'], A0: [4240, 3000, 'A0'] };
+// [rộng px, cao px, tên, rộng mm, cao mm] — trình duyệt không hiểu tên A2/A1/A0 nên phải ghi kích thước mm
+const PAPER = { A3: [1500, 1040, 'A3', 420, 297], A2: [2120, 1500, 'A2', 594, 420], A1: [3000, 2120, 'A1', 841, 594], A0: [4240, 3000, 'A0', 1189, 841] };
 let SHEET = { w: 1500, h: 1040 };
 const words = (t) => (t || '').split(/\s+/).filter(Boolean).map((w) => `<span>${esc(w)}</span>`).join('');
 
@@ -36,7 +37,14 @@ export function renderPrint(el) {
   const draw = () => {
     const pz = PAPER[P.paper]; SHEET = { w: pz[0], h: pz[1] };
     let ps = document.getElementById('page-size'); if (!ps) { ps = document.createElement('style'); ps.id = 'page-size'; document.head.appendChild(ps); }
-    ps.textContent = `@media print{@page{size:${pz[2]} landscape;margin:6mm}}`;
+    // Phóng tờ phả đồ cho khít đúng một trang giấy (lề 0), không bị chia 2–3 trang
+    const fitPage = Math.min((pz[3] * 96 / 25.4) / pz[0], (pz[4] * 96 / 25.4) / pz[1]) * 0.99;
+    ps.textContent = `@page{size:${pz[3]}mm ${pz[4]}mm;margin:0}
+      @media print{html,body{margin:0!important;padding:0!important;width:${pz[3]}mm;height:${pz[4]}mm;overflow:hidden}
+        .main,.content,#view{margin:0!important;padding:0!important;min-height:0!important}
+        #pwrap{width:auto!important;height:${pz[4]}mm!important;overflow:hidden!important}
+        #pscale{transform:scale(${fitPage})!important;transform-origin:0 0!important}
+        #sheet{page-break-inside:avoid;break-inside:avoid}}`;
     $('#pscale').style.width = SHEET.w + 'px';
     const roots = P.branch ? [...state.people.values()].filter((p) => F.branchOf(p.id) === P.branch && F.branchOf(p.parentId) !== P.branch) : F.idx().roots;
     const s = SHEET;
@@ -78,7 +86,9 @@ export function renderPrint(el) {
     try {
       await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
       const sc = $('#pscale'); const old = sc.style.transform; sc.style.transform = 'none';
-      const canvas = await window.html2canvas($('#sheet'), { scale: 2, backgroundColor: null, useCORS: true });
+      // Ảnh PNG đủ nét để in: khoảng 150 điểm ảnh mỗi inch theo khổ giấy đang chọn
+      const pz = PAPER[P.paper], scale = Math.max(1.5, Math.min(3, (pz[3] / 25.4 * 150) / pz[0]));
+      const canvas = await window.html2canvas($('#sheet'), { scale, backgroundColor: null, useCORS: true });
       sc.style.transform = old;
       canvas.toBlob((b) => download(`pha-do-${F.fold(state.settings.familyName).replace(/\s+/g, '-')}.png`, b), 'image/png');
     } catch (e) { toast('Không tạo được ảnh: ' + e.message, 'err'); }
