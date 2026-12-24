@@ -473,3 +473,14 @@ body.form-only .credit{display:block}
 .ps-simple-in{position:relative;width:100%;height:100%;border:2px solid #D9A848;box-shadow:inset 0 0 0 4px #F6EAD0,inset 0 0 0 5.5px #D9A848;background:radial-gradient(ellipse at 50% 40%,#FFFAEE 0%,#F7ECD3 60%,#EEDDB8 100%)}
 .ps-s-title{position:absolute;left:0;right:0;text-align:center;font-family:'Dancing Script',var(--serif);font-weight:700;color:#8E1B1B;white-space:nowrap}
 .ps-simple .dc-body{position:absolute;display:flex;align-items:center;justify-content:center}
+/* Bài thơ trên cuộn câu đối */
+.cd-poem{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.42em;font-family:'Dancing Script',var(--serif);font-weight:700;color:#9B1C17;line-height:1.08;text-align:center}
+.cd-poem p{margin:0;display:flex;flex-direction:column;align-items:center}
+.cd-poem span{white-space:nowrap;display:block}
+.cd-poem span+span{padding-left:.9em}
+.ps-cd.poem,.sp-cd.poem{justify-content:center;align-items:center}
+.sp-cd.poem .cd-poem span{animation:dc-fade .6s ease both}
+/* Điện thoại (màn hình dọc): cuộn quá hẹp → bài thơ hiện ở giữa màn hình */
+.sp-poem-mid{display:none;font-family:'Dancing Script',var(--serif);font-weight:700;color:#9B1C17;text-align:center;line-height:1.3;font-size:1.05em}
+.sp-poem-mid div{white-space:nowrap;animation:dc-fade .6s ease both}
+@media (orientation:portrait){.sp-cd.poem .cd-poem{display:none}.sp-poem-mid{display:block}}

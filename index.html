@@ -39,8 +39,33 @@
       var q = function (s) { return document.querySelector(s); };
       if (b.name) q('#splash .sp-ttl b').textContent = 'Gia Phả ' + b.name;
       if (b.place) q('#sp-place').textContent = b.place;
-      var put = function (sel, t) { if (!t) return; var el = q(sel + ' .dc-words'); el.innerHTML = ''; t.split(/\s+/).forEach(function (w) { var sp = document.createElement('span'); sp.textContent = w; el.appendChild(sp); }); };
+      var put = function (sel, t) {
+        if (!t) return; var box = q(sel), el = q(sel + ' .dc-words'); t = String(t).trim();
+        var verses = /\n/.test(t) ? t.split(/\n+/) : t.split(/(?:[,.;!?])\s+/).map(function (s, k, arr) { return k < arr.length - 1 ? s + ',' : s; });
+        verses = verses.map(function (s) { return s.trim(); }).filter(Boolean);
+        var words = t.split(/\s+/).filter(Boolean);
+        el.innerHTML = '';
+        if (verses.length < 2 && words.length <= 9) { words.forEach(function (w) { var sp = document.createElement('span'); sp.textContent = w; el.appendChild(sp); }); return; }
+        // Bài thơ: mỗi câu tách đôi theo nhịp, viết ngang, tự co chữ cho vừa cuộn
+        box.classList.add('poem'); el.style.display = 'none';
+        var po = document.createElement('div'); po.className = 'cd-poem';
+        var split = function (w, kk) { if (kk < 2 || w.length < 4) return [w]; if (w.length === 7) return kk === 2 ? [w.slice(0, 4), w.slice(4)] : [w.slice(0, 2), w.slice(2, 4), w.slice(4)]; var o = [], per = Math.ceil(w.length / kk); for (var x = 0; x < w.length; x += per) o.push(w.slice(x, x + per)); return o; };
+        var build = function (kk) { po.innerHTML = ''; verses.forEach(function (v, k) { var p = document.createElement('p');
+          split(v.split(/\s+/), kk).forEach(function (r) { var s = document.createElement('span'); s.textContent = r.join(' '); s.style.animationDelay = (0.3 + k * 0.18) + 's'; p.appendChild(s); });
+          po.appendChild(p); }); };
+        box.appendChild(po);
+        var size = function () { var aw = box.clientWidth * 0.86, ah = box.clientHeight * 0.92, lo = 4, hi = 60; po.style.width = 'max-content'; for (var n = 0; n < 14; n++) { var m = (lo + hi) / 2; po.style.fontSize = m + 'px'; if (po.offsetHeight <= ah && po.offsetWidth <= aw) lo = m; else hi = m; } po.style.fontSize = lo + 'px'; po.style.width = ''; return lo; };
+        var fit = function () { po.style.height = ''; po.style.justifyContent = ''; build(2); var a = size(); build(3); var c = size(); if (a >= c - 0.5) { build(2); size(); } po.style.height = Math.round(box.clientHeight * 0.9) + 'px'; po.style.justifyContent = 'space-evenly'; };
+        fit(); if (document.fonts) document.fonts.ready.then(fit); window.addEventListener('resize', fit);
+      };
       put('#splash .sp-cl', b.left); put('#splash .sp-cr', b.right);
+      // Bài thơ trên điện thoại: hiện ở giữa cho dễ đọc
+      if (q('#splash .sp-cd.poem')) {
+        var mid = document.createElement('div'); mid.className = 'sp-poem-mid';
+        [b.left, b.right].forEach(function (t) { if (!t) return; (/\n/.test(t) ? t.split(/\n+/) : t.split(/(?:[,.;!?])\s+/).map(function (s, k, a) { return k < a.length - 1 ? s + ',' : s; }))
+          .map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (v, k) { var d = document.createElement('div'); d.textContent = v; d.style.animationDelay = (0.3 + k * 0.15) + 's'; mid.appendChild(d); }); });
+        var sm = q('#splash .sp-mid'); sm.insertBefore(mid, sm.firstChild);
+      }
     }
   } catch (e) {}
   window.__splashAt = Date.now();

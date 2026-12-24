@@ -5,7 +5,7 @@ import { esc, $, icon, toast, loadScript, download } from './util.js';
 import { pageHead, personDatalist, pickId, pickLabel } from './app.js';
 import { computeLayout, stageHTML } from './tree.js';
 import { qrSvg } from './admin.js';
-import { decoratedSheet, simpleSheet, curveText } from './decor.js';
+import { decoratedSheet, simpleSheet, curveText, fitText } from './decor.js';
 
 const P = { branch: '', from: null, to: 0, spouses: true, meta: true, photos: false, orient: 'auto', paper: 'A3', frame: 'tranh' };
 // [rộng px, cao px, tên, rộng mm, cao mm] — trình duyệt không hiểu tên A2/A1/A0 nên phải ghi kích thước mm
@@ -68,7 +68,7 @@ export function renderPrint(el) {
       footer: `${state.people.size} người trong phả`,
     });
     $('#pscale').innerHTML = sheet.html;
-    const bend = () => curveText(document.querySelector('#sheet .ps-ttl'));
+    const bend = () => { curveText(document.querySelector('#sheet .ps-ttl')); document.querySelectorAll('#sheet .ps-cd.poem').forEach((b) => fitText(b, s.w * 0.03)); };
     bend(); document.fonts?.ready.then(bend);
     fit();
   };

@@ -134,8 +134,7 @@ export function decoratedSheet({ w, h, title, subtitle = '', left = '', right = 
   const X = (f) => Math.round(f * w), Y = (f) => Math.round(f * h);
   const area = { x: X(0.18), y: Y(0.37), w: X(0.64), h: Y(0.485) };
   const clean = (s) => String(s || '').replace(/[<>&]/g, '');
-  const words = (t) => clean(t).split(/\s+/).filter(Boolean).map((x) => `<span>${x}</span>`).join('');
-  const cd = (t, l) => `<div class="ps-cd" style="left:${X(l)}px;top:${Y(0.355)}px;width:${X(0.08)}px;height:${Y(0.37)}px;font-size:${Math.round(w * 0.0215)}px">${words(t)}</div>`;
+    const cd = (t, l) => `<div class="ps-cd${isPoem(t) ? ' poem' : ''}" data-text="${String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}" style="left:${X(l)}px;top:${Y(0.355)}px;width:${X(0.08)}px;height:${Y(0.37)}px;font-size:${Math.round(w * 0.0215)}px">${cauDoiInner(t)}</div>`;
   const html = `<div class="dc-sheet ps-img" id="sheet" style="width:${w}px;height:${h}px">
     <img class="ps-bg" src="${SHEET_BG}" alt="" crossorigin="anonymous">
     <div class="ps-ttl" style="left:${X(0.36)}px;top:${Y(0.205)}px;width:${X(0.28)}px;height:${Y(0.08)}px;font-size:${Math.round(w * 0.03)}px">${clean(title)}</div>
@@ -183,4 +182,55 @@ export function simpleSheet({ w, h, title, subtitle = '', footer = '', body = ''
       <div class="dc-body" style="left:${area.x - fret}px;top:${area.y - fret}px;width:${area.w}px;height:${area.h}px">${body}</div>
     </div></div>`;
   return { html, area };
+}
+
+/** Câu đối / bài thơ trên cuộn giấy.
+ *  - Ngắn (≤ 9 chữ, một câu): xếp dọc từng chữ như câu đối truyền thống.
+ *  - Dài (bài thơ nhiều câu): mỗi câu thơ tách đôi theo nhịp (4/3 với thơ 7 chữ), viết ngang, tự co cỡ chữ cho vừa cuộn. */
+export function verseLines(text) {
+  const t = String(text || '').trim();
+  if (!t) return [];
+  const verses = (/\n/.test(t) ? t.split(/\n+/) : t.split(/(?<=[,.;!?])\s+/)).map((s) => s.trim()).filter(Boolean);
+  return verses;
+}
+export function isPoem(text) {
+  const v = verseLines(text), n = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  return v.length > 1 || n > 9;
+}
+// Tách một câu thơ thành k dòng theo nhịp (thơ 7 chữ: 4/3 hoặc 2/2/3)
+function splitVerse(w, k) {
+  if (k <= 1 || w.length < 4) return [w];
+  if (w.length === 7) return k === 2 ? [w.slice(0, 4), w.slice(4)] : [w.slice(0, 2), w.slice(2, 4), w.slice(4)];
+  const out = [], per = Math.ceil(w.length / k);
+  for (let i = 0; i < w.length; i += per) out.push(w.slice(i, i + per));
+  return out;
+}
+export function cauDoiInner(text, k = 2) {
+  const clean = (s) => String(s || '').replace(/[<>&]/g, '');
+  if (!isPoem(text)) return clean(text).split(/\s+/).filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  return `<div class="cd-poem">${verseLines(text).map((v) => `<p>${splitVerse(clean(v).split(/\s+/), k).map((r) => `<span>${r.join(' ')}</span>`).join('')}</p>`).join('')}</div>`;
+}
+/** Co cỡ chữ trong khung cho tới khi vừa (không tràn ngang, dọc). */
+export function fitText(box, maxPx) {
+  if (!box || !box.querySelector('.cd-poem')) return;
+  const text = box.dataset.text || '';
+  const fit = () => {
+    const inner = box.querySelector('.cd-poem');
+    const aw = box.clientWidth * 0.86, ah = box.clientHeight * 0.92; // chừa lề trong cuộn giấy
+    inner.style.width = 'max-content';
+    let lo = 4, hi = maxPx || 60;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      inner.style.fontSize = mid + 'px';
+      if (inner.offsetHeight <= ah && inner.offsetWidth <= aw) lo = mid; else hi = mid;
+    }
+    inner.style.fontSize = lo + 'px'; inner.style.width = '';
+    return lo;
+  };
+  // Thử tách mỗi câu thành 2 hoặc 3 dòng, chọn cách cho chữ to nhất
+  let best = 0, bestK = 2;
+  for (const k of [2, 3]) { box.innerHTML = cauDoiInner(text, k); const f = fit(); if (f > best + 0.5) { best = f; bestK = k; } }
+  box.innerHTML = cauDoiInner(text, bestK); fit();
+  // Giãn đều các câu thơ cho kín chiều dài cuộn giấy
+  const inner = box.querySelector('.cd-poem'); inner.style.height = Math.round(box.clientHeight * 0.9) + 'px'; inner.style.justifyContent = 'space-evenly';
 }

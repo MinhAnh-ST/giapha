@@ -561,7 +561,7 @@ function tabSettings(box) {
       <div class="grid3"><label class="f">Địa danh theo phả cũ<input name="placeOld" value="${esc(s.placeOld)}"></label><label class="f">Địa danh hiện nay<input name="placeNew" value="${esc(s.placeNew)}"></label><label class="f">Câu khẩu hiệu<input name="tagline" value="${esc(s.tagline)}"></label></div>
       <label class="f">Phả ký (lời tựa, lịch sử dòng họ)<textarea name="intro" rows="8">${esc(s.intro)}</textarea></label>
       <label class="f">Tộc ước<textarea name="tocUoc" rows="6">${esc(s.tocUoc)}</textarea></label>
-      <div class="grid2"><label class="f">Câu đối trái (in phả đồ)<input name="cauDoiTrai" value="${esc(s.cauDoiTrai)}"></label><label class="f">Câu đối phải<input name="cauDoiPhai" value="${esc(s.cauDoiPhai)}"></label></div>
+      <div class="grid2"><label class="f">Câu đối / thơ bên trái<textarea name="cauDoiTrai" rows="4" placeholder="Một câu đối, hoặc mỗi câu thơ một dòng">${esc(s.cauDoiTrai)}</textarea></label><label class="f">Câu đối / thơ bên phải<textarea name="cauDoiPhai" rows="4">${esc(s.cauDoiPhai)}</textarea></label></div>
     </div>
     <div class="card pad stack"><h3>Từ đường</h3>
       <div class="grid2"><label class="f">Tên<input name="temple.name" value="${esc(s.temple?.name || '')}"></label><label class="f">Địa chỉ<input name="temple.address" value="${esc(s.temple?.address || '')}"></label></div>
