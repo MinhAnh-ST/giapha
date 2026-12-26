@@ -130,7 +130,7 @@ export function titleBanner(text, { dragons = true, cls = '' } = {}) {
 /** Tờ phả đồ: nền tranh (assets/img/nen-pha-do.webp, tỉ lệ khổ A) + chữ đặt lên băng tên, hai cuộn câu đối; cây ở giữa.
  *  Trả về { html, area } — area là vùng trống ở giữa (px). */
 export const SHEET_BG = 'assets/img/nen-pha-do-in.webp'; // bản phóng to 4704×3328 cho in khổ lớn
-export function decoratedSheet({ w, h, title, subtitle = '', left = '', right = '', body = '', footer = '' }) {
+export function decoratedSheet({ w, h, title, chi = '', subtitle = '', left = '', right = '', body = '', footer = '' }) {
   const X = (f) => Math.round(f * w), Y = (f) => Math.round(f * h);
   const area = { x: X(0.18), y: Y(0.37), w: X(0.64), h: Y(0.485) };
   const clean = (s) => String(s || '').replace(/[<>&]/g, '');
@@ -139,7 +139,8 @@ export function decoratedSheet({ w, h, title, subtitle = '', left = '', right = 
     <img class="ps-bg" src="${SHEET_BG}" alt="" crossorigin="anonymous">
     <div class="ps-ttl" style="left:${X(0.36)}px;top:${Y(0.205)}px;width:${X(0.28)}px;height:${Y(0.08)}px;font-size:${Math.round(w * 0.03)}px">${clean(title)}</div>
     ${cd(left, 0.075)}${cd(right, 0.84)}
-    <div class="ps-sub" style="top:${Y(0.338)}px;font-size:${Math.round(w * 0.0098)}px">${clean(subtitle)}${footer ? ' · ' + clean(footer) : ''}</div>
+    ${chi ? `<div class="ps-chi" style="top:${Y(0.302)}px;font-size:${Math.round(w * 0.018)}px">${clean(chi)}</div>` : ''}
+    <div class="ps-sub" style="top:${Y(chi ? 0.344 : 0.338)}px;font-size:${Math.round(w * 0.0098)}px">${clean(subtitle)}${footer ? ' · ' + clean(footer) : ''}</div>
     <div class="dc-body" style="left:${area.x}px;top:${area.y}px;width:${area.w}px;height:${area.h}px">${body}</div>
   </div>`;
   return { html, area };
@@ -157,10 +158,12 @@ export function curveText(el, sag = 0.1) {
   const spans = [...el.children];
   const ws = spans.map((s) => s.getBoundingClientRect().width / (el.getBoundingClientRect().width / W || 1));
   const fs = parseFloat(getComputedStyle(el).fontSize) || 20;
-  const total = ws.reduce((a, b) => a + b, 0);
+  let total = ws.reduce((a, b) => a + b, 0);
+  // Tên họ dài: thu nhỏ chữ cho nằm gọn trong lòng băng đỏ (chừa hai đầu)
+  if (total > W * 0.8 && !el.dataset.shrunk) { el.dataset.shrunk = 1; el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * W * 0.8 / total) + 'px'; curveText(el, sag); delete el.dataset.shrunk; return; }
   const s = sag * W, R = (W * W / 4 + s * s) / (2 * s);
   const maxDrop = R * (1 - Math.cos(total / 2 / R));
-  const base = (H - fs * 1.25) / 2 - maxDrop / 2 + maxDrop * 0.1 - H * 0.06;
+  const base = (H - fs * 1.25) / 2 - maxDrop / 2 + maxDrop * 0.1 - H * 0.1;
   let x = -total / 2;
   spans.forEach((sp, i) => {
     const mid = x + ws[i] / 2, th = mid / R;
@@ -170,7 +173,7 @@ export function curveText(el, sag = 0.1) {
 }
 
 /** Khung gọn: viền hồi văn mảnh, tên họ ở trên — dành tối đa chỗ cho cây để chữ to, dễ đọc. */
-export function simpleSheet({ w, h, title, subtitle = '', footer = '', body = '' }) {
+export function simpleSheet({ w, h, title, chi = '', subtitle = '', footer = '', body = '' }) {
   const X = (f) => Math.round(f * w), Y = (f) => Math.round(f * h);
   const clean = (s) => String(s || '').replace(/[<>&]/g, '');
   const area = { x: X(0.025), y: Y(0.105), w: X(0.95), h: Y(0.865) };
@@ -178,7 +181,8 @@ export function simpleSheet({ w, h, title, subtitle = '', footer = '', body = ''
   const html = `<div class="dc-sheet ps-simple" id="sheet" style="width:${w}px;height:${h}px;padding:${fret}px;background-image:${fretURI()};background-size:${fret}px ${fret}px">
     <div class="ps-simple-in">
       <div class="ps-s-title" style="top:${Y(0.012)}px;font-size:${Math.round(w * 0.026)}px">${clean(title)}</div>
-      <div class="ps-sub" style="top:${Y(0.067)}px;font-size:${Math.round(w * 0.0095)}px">${clean(subtitle)}${footer ? ' · ' + clean(footer) : ''}</div>
+      ${chi ? `<div class="ps-chi" style="top:${Y(0.059)}px;font-size:${Math.round(w * 0.0125)}px">${clean(chi)}</div>` : ''}
+      <div class="ps-sub" style="top:${Y(chi ? 0.086 : 0.067)}px;font-size:${Math.round(w * 0.0095)}px">${clean(subtitle)}${footer ? ' · ' + clean(footer) : ''}</div>
       <div class="dc-body" style="left:${area.x - fret}px;top:${area.y - fret}px;width:${area.w}px;height:${area.h}px">${body}</div>
     </div></div>`;
   return { html, area };

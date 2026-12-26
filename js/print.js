@@ -63,6 +63,7 @@ export function renderPrint(el) {
     const tree = `<div style="position:relative;width:${L.width * k}px;height:${L.height * k}px"><div class="stage" style="width:${L.width}px;height:${L.height}px;transform:scale(${k})">${stageHTML(L, { spouses: P.spouses, compact: true, line: L.H, meta: P.meta ? undefined : '' })}</div></div>`;
     const sheet = make({
       w: s.w, h: s.h, title: 'Gia Phả ' + (s2.familyName || ''),
+      chi: s2.printSub || '',
       subtitle: `${s2.placeOld || s2.place} · Thủy tổ ${String(s2.founder || '').replace(/^Ngài\s+/, '')}${P.branch ? ' · ' + P.branch : ''} · ${F.genLabel(P.from)} – ${F.genLabel(Math.max(P.from, P.to))}`,
       left: s2.cauDoiTrai, right: s2.cauDoiPhai, body: tree,
       footer: `${state.people.size} người trong phả`,

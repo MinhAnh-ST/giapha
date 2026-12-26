@@ -559,6 +559,7 @@ function tabSettings(box) {
     <div class="card pad stack"><h3>Dòng họ</h3>
       <div class="grid3"><label class="f">Tên họ<input name="familyName" value="${esc(s.familyName)}"></label><label class="f">Quê (ngắn)<input name="place" value="${esc(s.place)}"></label><label class="f">Thủy tổ<input name="founder" value="${esc(s.founder)}"></label></div>
       <div class="grid3"><label class="f">Địa danh theo phả cũ<input name="placeOld" value="${esc(s.placeOld)}"></label><label class="f">Địa danh hiện nay<input name="placeNew" value="${esc(s.placeNew)}"></label><label class="f">Câu khẩu hiệu<input name="tagline" value="${esc(s.tagline)}"></label></div>
+      <label class="f">Dòng chữ dưới tên họ khi in phả đồ (ví dụ: Chi II)<input name="printSub" value="${esc(s.printSub || '')}" placeholder="Chi II"></label>
       <label class="f">Phả ký (lời tựa, lịch sử dòng họ)<textarea name="intro" rows="8">${esc(s.intro)}</textarea></label>
       <label class="f">Tộc ước<textarea name="tocUoc" rows="6">${esc(s.tocUoc)}</textarea></label>
       <div class="grid2"><label class="f">Câu đối / thơ bên trái<textarea name="cauDoiTrai" rows="4" placeholder="Một câu đối, hoặc mỗi câu thơ một dòng">${esc(s.cauDoiTrai)}</textarea></label><label class="f">Câu đối / thơ bên phải<textarea name="cauDoiPhai" rows="4">${esc(s.cauDoiPhai)}</textarea></label></div>
