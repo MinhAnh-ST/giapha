@@ -114,7 +114,7 @@ export async function renderHoSo(el, q, pid, key) {
   el.innerHTML = `
   <div class="row no-print" style="margin-bottom:14px;gap:8px;flex-wrap:wrap">
     <a class="btn sm ghost" href="javascript:history.back()">← Quay lại</a>
-    <button class="btn primary" id="hs-print">In / Lưu PDF (A4)</button>
+    <button class="btn primary" id="hs-print">In / Lưu PDF</button>
     <span class="small muted">Trong hộp thoại in: chọn “Lưu dưới dạng PDF”, bật “Hình nền”.</span>
   </div>
   <div class="hs-wrap"><div class="hs-paper" id="hs-paper">
