@@ -126,7 +126,7 @@ export async function renderHoSo(el, q, pid, key) {
     </div>
     <div class="hs-foot">
       <div class="hs-qr" id="hs-qr"></div>
-      <div class="hs-fmid"><i>${esc(s.tagline || 'Uống nước nhớ nguồn')}</i>Trích từ Gia phả ${esc(s.familyName || '')}${s.printSub ? ' – ' + esc(s.printSub) : ''}${s.placeOld || s.place ? ' · ' + esc(s.placeOld || s.place) : ''}<br>Phần mềm do Cty TNHH Kỹ thuật - Khoa học Minh Anh thực hiện</div>
+      <div class="hs-fmid"><i>${esc(s.tagline || 'Uống nước nhớ nguồn')}</i>Trích từ Gia phả ${esc(s.familyName || '')}${s.printSub ? ' – ' + esc(s.printSub) : ''}${s.placeOld || s.place ? ' · ' + esc(s.placeOld || s.place) : ''}<br></div>
       <div class="hs-fr">Quét mã để xem<br>hồ sơ trực tuyến</div>
     </div>
     <table class="hs-flow"><thead><tr><td><div class="hs-sp-top"></div></td></tr></thead>
