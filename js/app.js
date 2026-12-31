@@ -7,6 +7,7 @@ import { renderGraveMap, renderGrave, renderGravePin, renderChapMa } from './gra
 import { renderAdmin, editPerson, editSpouse } from './admin.js';
 import { renderKhaiBao } from './form.js';
 import { renderPrint, renderQR } from './print.js';
+import { renderHoSo } from './hoso.js';
 import { tenant } from './boot.js';
 // Khóa lưu tên họ cho màn hình mở trang — tính giống hệt đoạn script trong index.html
 const brandKey = () => { const seg = location.pathname.split('/').filter(Boolean)[0] || ''; return 'gp-brand' + (/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(seg) && !['assets', 'js', 'quan-ly'].includes(seg) ? '-' + seg : ''); };
@@ -29,6 +30,7 @@ const routes = [
   [/^\/quan-tri(?:\/(\w+))?$/, renderAdmin, 'admin'],
   [/^\/in-pha-do$/, renderPrint, 'print', true],
   [/^\/the-qr$/, renderQR, 'qr'],
+  [/^\/in-ho-so\/([\w-]+)(?:\/([\w-]+))?$/, renderHoSo, 'members'],
 ];
 export function go(path) { location.hash = '#' + path; }
 function parseHash() {
@@ -98,7 +100,7 @@ function shell() {
         </div>
         <div class="user-chip" id="user-chip"></div>
       </header>
-      <div class="credit">Phần mềm do <b>Cty TNHH Kỹ thuật - Khoa học Minh Anh</b> thực hiện · © 2026 · <span title="Phiên bản phần mềm">bản 24.12.2026</span></div>
+      <div class="credit">Phần mềm do <b>Cty TNHH Kỹ thuật - Khoa học Minh Anh</b> thực hiện · © 2026 · <span title="Phiên bản phần mềm">bản 31.12.2026</span></div>
       <main id="view" class="content"></main>
     </div>
   </div>
@@ -295,6 +297,7 @@ function profile(el, q, id) {
       <div class="portrait">${p.photo ? `<img src="${esc(p.photo)}" alt="Ảnh ${esc(p.name)}">` : esc(p.name.split(' ').pop().charAt(0))}</div>
       <a class="btn" href="#/pha-do?focus=${p.id}">${icon('tree', 18)}Xem trên phả đồ</a>
       <a class="btn" href="#/xung-ho?a=${p.id}">${icon('chat', 18)}Tra cứu xưng hô</a>
+      <a class="btn" href="#/in-ho-so/${p.id}">${icon('print', 18)}In hồ sơ (A4)</a>
       ${grave ? `<a class="btn" href="#/mo-phan/${grave.id}">${icon('pin', 18)}Mộ phần</a>` : ''}
       ${can.edit() ? `<button class="btn primary" id="ed">${icon('edit', 18)}Sửa thông tin</button><button class="btn" id="addc">${icon('plus', 18)}Thêm con</button>` : ''}
       ${can.member() && !can.edit() ? `<button class="btn" id="sug">${icon('edit', 18)}Đề xuất bổ sung, sửa</button>` : ''}
@@ -364,6 +367,7 @@ function spouseProfile(el, q, pid, key) {
       <div class="portrait">${s.photo ? `<img src="${esc(s.photo)}" alt="Ảnh ${esc(s.name)}">` : esc((s.name || '?').split(' ').pop().charAt(0))}</div>
       <a class="btn" href="#/nguoi/${p.id}">${icon('users', 18)}Hồ sơ ${husband ? 'vợ' : 'chồng'}: ${esc(p.name)}</a>
       <a class="btn" href="#/pha-do?focus=${p.id}">${icon('tree', 18)}Xem trên phả đồ</a>
+      <a class="btn" href="#/in-ho-so/${p.id}/${key}">${icon('print', 18)}In hồ sơ (A4)</a>
       ${can.edit() ? `<button class="btn primary" id="eds">${icon('edit', 18)}Sửa hồ sơ ${rel.toLowerCase()}</button>` : ''}
     </div>
     <div class="stack">
